@@ -124,6 +124,19 @@ Copy and export in the Stream tab include only the preview. Use the Body tab
 for the full successful response. Large or deeply nested JSON falls back to
 plain text. Completed downloads remain on disk until you remove them.
 
+## Webview security
+
+RestIO's bundled webview denies resources by default. Tauri authorizes the
+SvelteKit startup script at build time. The page can load local assets and
+data images, use inline styles for layout, communicate over Tauri IPC, and
+fetch the version file from GitHub. User API requests run in Rust and do
+not require adding API hosts to the webview policy.
+
+The QuickJS worker receives its own response policy in `src-tauri/src/webview.rs`.
+Only the worker can compile WebAssembly. It cannot open network connections
+or start additional workers. In development, SvelteKit supplies a per-page
+nonce, Vite allows hot reload, and the worker imports local development modules.
+
 ## Handling credentials
 
 Use environment references such as `{{api_token}}` in requests. RestIO stores collections

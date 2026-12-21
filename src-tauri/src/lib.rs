@@ -7,6 +7,7 @@ mod state;
 mod store;
 mod sync;
 mod tray;
+mod webview;
 
 use commands::cookies::{clear_cookies, delete_cookie, get_cookies, save_cookie};
 use commands::requests::{cancel_request, send_request};
@@ -39,6 +40,7 @@ pub fn run() {
             // app handle exists, then hand it to managed state.
             let db = Db::new(app.handle())?;
             app.manage(db);
+            webview::create(app)?;
             // System-tray icon + menu (see tray.rs). Pairs with the close-to-tray
             // window handler below.
             tray::create(app)?;

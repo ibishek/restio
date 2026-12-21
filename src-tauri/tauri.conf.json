@@ -15,11 +15,26 @@
       {
         "title": "RestIO",
         "width": 800,
-        "height": 600
+        "height": 600,
+        "create": false
       }
     ],
     "security": {
-      "csp": null
+      "csp": {
+        "default-src": "'none'",
+        "base-uri": "'none'",
+        "object-src": "'none'",
+        "form-action": "'none'",
+        "frame-ancestors": "'none'",
+        "frame-src": "'none'",
+        "script-src": "'self'",
+        "script-src-attr": "'none'",
+        "style-src": "'self'",
+        "style-src-attr": "'unsafe-inline'",
+        "img-src": "'self' data:",
+        "worker-src": "'self'",
+        "connect-src": "'self' ipc: http://ipc.localhost https://raw.githubusercontent.com/ibishek/restio/main/.version"
+      }
     }
   },
   "plugins": {},
