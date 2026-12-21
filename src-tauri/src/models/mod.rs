@@ -192,6 +192,7 @@ pub struct HttpResponse {
 #[serde(rename_all = "camelCase")]
 pub struct StreamChunk {
     pub index: usize,
+    pub truncated: bool,
     pub text: String,
     pub elapsed_ms: u64,
     pub bytes: usize,

@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "#lib/components/ui/Icon.svelte";
   import type { SseEvent } from "#lib/types";
-  import { highlightJson } from "#lib/utils/highlight";
+  import { formatJsonPreview, highlightJson } from "#lib/utils/highlight";
 
   let { events, isStreaming }: { events: SseEvent[]; isStreaming: boolean } = $props();
 
@@ -42,15 +42,6 @@
     }, 1400);
   }
 
-  function formatData(data: string): { isJson: boolean; text: string; html: string } {
-    try {
-      const parsed = JSON.parse(data);
-      const pretty = JSON.stringify(parsed, null, 2);
-      return { isJson: true, text: pretty, html: highlightJson(pretty) };
-    } catch {
-      return { isJson: false, text: data, html: "" };
-    }
-  }
 </script>
 
 <div class="flex h-full flex-col overflow-hidden bg-surface-base font-sans text-xs">
@@ -102,7 +93,6 @@
       </div>
     {:else}
       {#each filteredEvents as event (event.id)}
-        {@const formatted = formatData(event.data)}
         {@const isExpanded = expandedRows[event.id] ?? false}
         <div class="hover:bg-surface-elevated/30 transition-colors">
           <!-- Event Header Row -->
@@ -169,9 +159,10 @@
 
           <!-- Expanded Payload Details -->
           {#if isExpanded}
+            {@const formatted = formatJsonPreview(event.data)}
             <div class="border-t border-border-subtle/40 bg-surface-base px-6 py-3 font-mono text-xs">
-              {#if formatted.isJson}
-                <pre class="overflow-x-auto whitespace-pre-wrap leading-relaxed"><code>{@html formatted.html}</code></pre>
+              {#if formatted}
+                <pre class="overflow-x-auto whitespace-pre-wrap leading-relaxed"><code>{@html highlightJson(formatted)}</code></pre>
               {:else}
                 <div class="overflow-x-auto whitespace-pre-wrap leading-relaxed text-ink">
                   {event.data}

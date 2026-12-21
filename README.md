@@ -104,6 +104,26 @@ pnpm tauri dev
 with hot-reload for the frontend. First run compiles Rust and may take a few
 minutes; later runs are fast.
 
+## Request and preview limits
+
+RestIO admits up to eight concurrent HTTP requests. Each request has a 30-second
+default timeout covering uploads and response consumption. Set a value between
+100 and 600,000 milliseconds in the request settings.
+
+| Resource                | Limit and behavior                                                                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Request text and fields | 8 MiB of input text and 1,024 rows across headers, query, form and multipart fields                                                 |
+| Uploads                 | Stream up to 16 regular files totaling 256 MiB per request                                                                          |
+| Response body           | At 5 MiB RestIO writes to Downloads. Above 256 MiB of decoded data the request fails. Cancellation and errors remove partial files. |
+| SSE preview             | First 2 MiB or 4,096 chunks, up to 1,000 events, 131,072 characters per event and 262,144 characters of generated text              |
+| Collection runner       | 1–100 iterations, 1,000 requests per run, 0–60 seconds between calls and 16 MiB of serialized results                               |
+| Runner transfers        | After a completed step brings response bytes to 1 GiB or more, RestIO skips remaining steps.                                        |
+
+When the preview stops, the request continues within its size and time limits.
+Copy and export in the Stream tab include only the preview. Use the Body tab
+for the full successful response. Large or deeply nested JSON falls back to
+plain text. Completed downloads remain on disk until you remove them.
+
 ## Handling credentials
 
 Use environment references such as `{{api_token}}` in requests. RestIO stores collections

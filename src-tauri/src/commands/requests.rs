@@ -16,17 +16,15 @@ pub async fn send_request(
     run_id: String,
     req: HttpRequest,
     on_stream: Channel<StreamChunk>,
+    preview: bool,
 ) -> Result<HttpResponse, AppError> {
     let app_clone = app.clone();
-    let task =
-        tokio::spawn(
-            async move { executor::execute(req, Some(&app_clone), Some(on_stream)).await },
-        );
-    app.state::<RequestRegistry>()
-        .insert(run_id.clone(), task.abort_handle());
-
+    let registry = app.state::<RequestRegistry>();
+    let task = registry.start(&run_id, async move {
+        executor::execute(req, Some(&app_clone), preview.then_some(on_stream)).await
+    })?;
     let joined = task.await;
-    app.state::<RequestRegistry>().remove(&run_id);
+    registry.remove(&run_id);
 
     match joined {
         Ok(result) => result,

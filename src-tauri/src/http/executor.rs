@@ -7,38 +7,24 @@ use reqwest::header::{HeaderName, HeaderValue, CONTENT_TYPE};
 use reqwest::{multipart, Client, Method, Url};
 use url::form_urlencoded;
 
-use super::auth;
+use super::{auth, limits, preview::Preview};
 use crate::error::AppError;
 use crate::models::{HttpRequest, HttpResponse, StreamChunk};
 use tauri::ipc::Channel;
+use tokio::io::AsyncWriteExt;
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct ClientKey {
-    timeout_ms: u64,
-    danger_accept_invalid_certs: bool,
-}
-
-static CLIENT_POOL: LazyLock<Mutex<HashMap<ClientKey, Client>>> =
+// Timeout is per operation. Only the two TLS policies need separate pools.
+static CLIENT_POOL: LazyLock<Mutex<HashMap<bool, Client>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// Retrieve a cached `reqwest::Client` or build a new pooled client. Reusing
-/// clients retains TCP keep-alive connections and TLS sessions across requests.
-fn get_or_create_client(
-    timeout_ms: u64,
-    danger_accept_invalid_certs: bool,
-) -> Result<Client, AppError> {
-    let key = ClientKey {
-        timeout_ms,
-        danger_accept_invalid_certs,
-    };
-
+fn get_or_create_client(danger_accept_invalid_certs: bool) -> Result<Client, AppError> {
     let mut pool = CLIENT_POOL.lock().unwrap();
-    if let Some(client) = pool.get(&key) {
+    if let Some(client) = pool.get(&danger_accept_invalid_certs) {
         return Ok(client.clone());
     }
 
     let mut builder = Client::builder()
-        .timeout(Duration::from_millis(timeout_ms))
+        .pool_max_idle_per_host(4)
         .tcp_keepalive(Some(Duration::from_secs(60)))
         .pool_idle_timeout(Some(Duration::from_secs(90)))
         .user_agent(concat!("RestIO/", env!("CARGO_PKG_VERSION")));
@@ -55,7 +41,7 @@ fn get_or_create_client(
         .build()
         .map_err(|e| AppError::Request(e.to_string()))?;
 
-    pool.insert(key, client.clone());
+    pool.insert(danger_accept_invalid_certs, client.clone());
     Ok(client)
 }
 
@@ -82,6 +68,17 @@ pub async fn execute(
     app: Option<&tauri::AppHandle>,
     on_stream: Option<Channel<StreamChunk>>,
 ) -> Result<HttpResponse, AppError> {
+    let timeout = Duration::from_millis(limits::validate(&req)?);
+    tokio::time::timeout(timeout, transfer(req, app, on_stream))
+        .await
+        .map_err(|_| AppError::Request("Request timed out".into()))?
+}
+
+async fn transfer(
+    req: HttpRequest,
+    app: Option<&tauri::AppHandle>,
+    on_stream: Option<Channel<StreamChunk>>,
+) -> Result<HttpResponse, AppError> {
     let method = Method::from_bytes(req.method.trim().to_uppercase().as_bytes())
         .map_err(|_| AppError::InvalidMethod(req.method.clone()))?;
 
@@ -101,8 +98,7 @@ pub async fn execute(
         }
     }
 
-    let timeout_ms = req.timeout_ms.unwrap_or(30_000);
-    let client = get_or_create_client(timeout_ms, req.danger_accept_invalid_certs)?;
+    let client = get_or_create_client(req.danger_accept_invalid_certs)?;
 
     let host = url.host_str().unwrap_or("localhost").to_string();
     let path = url.path().to_string();
@@ -133,6 +129,12 @@ pub async fn execute(
                 .map_err(|_| AppError::InvalidHeader(h.key.clone()))?;
             let value = HeaderValue::from_str(&h.value)
                 .map_err(|_| AppError::InvalidHeader(h.key.clone()))?;
+            if matches!(req.body_mode.as_str(), "multipart" | "binary")
+                && (name == reqwest::header::CONTENT_LENGTH
+                    || name == reqwest::header::TRANSFER_ENCODING)
+            {
+                continue; // Let the streaming body determine framing.
+            }
             if name == CONTENT_TYPE {
                 has_content_type = true;
             }
@@ -169,18 +171,19 @@ pub async fn execute(
     // reqwest sets its own `multipart/form-data; boundary=…` header, so we never
     // touch Content-Type for it. Files (multipart + binary) are read here, from
     // the path the UI stored — their bytes never live in the collection.
+    let mut remaining = limits::MAX_TRANSFER;
     match req.body_mode.as_str() {
         "json" if !req.body.is_empty() => {
             if !has_content_type {
                 builder = builder.header(CONTENT_TYPE, "application/json");
             }
-            builder = builder.body(req.body.clone());
+            builder = builder.body(req.body);
         }
         "text" if !req.body.is_empty() => {
             if !has_content_type {
                 builder = builder.header(CONTENT_TYPE, "text/plain; charset=utf-8");
             }
-            builder = builder.body(req.body.clone());
+            builder = builder.body(req.body);
         }
         "form" => {
             let mut enc = form_urlencoded::Serializer::new(String::new());
@@ -204,16 +207,11 @@ pub async fn execute(
                     if f.file_path.is_empty() {
                         continue;
                     }
-                    let bytes = tokio::fs::read(&f.file_path)
-                        .await
-                        .map_err(|e| AppError::FileRead(f.file_path.clone(), e.to_string()))?;
-                    let mime = mime_for_path(&f.file_path);
-                    let part = multipart::Part::bytes(bytes)
+                    let (body, len) = limits::upload(&f.file_path, &mut remaining).await?;
+                    let part = multipart::Part::stream_with_length(body, len)
                         .file_name(file_name_of(&f.file_path))
-                        .mime_str(mime)
-                        .unwrap_or_else(|_| {
-                            multipart::Part::bytes(Vec::new()).file_name(file_name_of(&f.file_path))
-                        });
+                        .mime_str(mime_for_path(&f.file_path))
+                        .map_err(|e| AppError::Request(e.to_string()))?;
                     form = form.part(f.key.clone(), part);
                 } else {
                     form = form.text(f.key.clone(), f.value.clone());
@@ -222,13 +220,13 @@ pub async fn execute(
             builder = builder.multipart(form);
         }
         "binary" if !req.binary_path.is_empty() => {
-            let bytes = tokio::fs::read(&req.binary_path)
-                .await
-                .map_err(|e| AppError::FileRead(req.binary_path.clone(), e.to_string()))?;
+            let (body, len) = limits::upload(&req.binary_path, &mut remaining).await?;
             if !has_content_type {
                 builder = builder.header(CONTENT_TYPE, "application/octet-stream");
             }
-            builder = builder.body(bytes);
+            builder = builder
+                .header(reqwest::header::CONTENT_LENGTH, len)
+                .body(body);
         }
         // "none", empty bodies, or an unknown mode → send no body.
         _ => {}
@@ -285,117 +283,54 @@ pub async fn execute(
         .map(|v| v.to_lowercase())
         .unwrap_or_default();
 
-    let content_length = resp.content_length();
+    let expected = resp.content_length().unwrap_or_default();
+    limits::check_response(expected)?;
     let mut resp = resp;
     let mut size_bytes = 0u64;
-    let mut body = String::new();
-    let body_encoding: String;
-    let mut saved_path = None;
-    let mut chunk_index = 0usize;
+    let mut bytes = Vec::new();
+    let mut download = None;
+    let mut preview = Preview::new(&content_type);
+    let on_stream = on_stream.filter(|_| !is_binary(&content_type));
 
-    if content_length.is_some_and(|len| len >= STREAM_OFFLOAD_THRESHOLD as u64) {
-        // Stream directly to file on disk to protect memory
-        let file_path = crate::store::download_path_for(app, &content_type)?;
-        let mut file = tokio::fs::File::create(&file_path)
-            .await
-            .map_err(|e| AppError::Storage(e.to_string()))?;
-        use tokio::io::AsyncWriteExt;
-        while let Some(chunk) = resp
-            .chunk()
-            .await
-            .map_err(|e| AppError::Request(friendly(&e)))?
-        {
-            if let Some(ref channel) = on_stream {
-                let text = String::from_utf8_lossy(&chunk).into_owned();
-                let elapsed_ms = start.elapsed().as_millis() as u64;
-                let _ = channel.send(StreamChunk {
-                    index: chunk_index,
-                    text,
-                    elapsed_ms,
-                    bytes: chunk.len(),
-                });
-                chunk_index += 1;
-            }
-            size_bytes += chunk.len() as u64;
-            file.write_all(&chunk)
-                .await
-                .map_err(|e| AppError::Storage(e.to_string()))?;
+    while let Some(chunk) = resp
+        .chunk()
+        .await
+        .map_err(|e| AppError::Request(friendly(&e)))?
+    {
+        size_bytes += chunk.len() as u64;
+        limits::check_response(size_bytes)?;
+        if let Some(channel) = &on_stream {
+            preview.send(channel, &chunk, start.elapsed().as_millis() as u64);
         }
-        file.flush()
-            .await
-            .map_err(|e| AppError::Storage(e.to_string()))?;
-        saved_path = Some(file_path.to_string_lossy().into_owned());
-        body_encoding = "file".to_string();
-    } else {
-        let mut bytes = Vec::new();
-        let mut spilled_file = None;
-        let mut spilled_path = None;
-
-        while let Some(chunk) = resp
-            .chunk()
-            .await
-            .map_err(|e| AppError::Request(friendly(&e)))?
-        {
-            if let Some(ref channel) = on_stream {
-                let text = String::from_utf8_lossy(&chunk).into_owned();
-                let elapsed_ms = start.elapsed().as_millis() as u64;
-                let _ = channel.send(StreamChunk {
-                    index: chunk_index,
-                    text,
-                    elapsed_ms,
-                    bytes: chunk.len(),
-                });
-                chunk_index += 1;
-            }
-            if spilled_file.is_none() && bytes.len() + chunk.len() > STREAM_OFFLOAD_THRESHOLD {
-                let file_path = crate::store::download_path_for(app, &content_type)?;
-                let mut file = tokio::fs::File::create(&file_path)
-                    .await
-                    .map_err(|e| AppError::Storage(e.to_string()))?;
-                use tokio::io::AsyncWriteExt;
-                file.write_all(&bytes)
-                    .await
-                    .map_err(|e| AppError::Storage(e.to_string()))?;
-                file.write_all(&chunk)
-                    .await
-                    .map_err(|e| AppError::Storage(e.to_string()))?;
-                size_bytes = (bytes.len() + chunk.len()) as u64;
-                bytes.clear();
-                bytes.shrink_to_fit();
-                spilled_path = Some(file_path.to_string_lossy().into_owned());
-                spilled_file = Some(file);
-            } else if let Some(ref mut file) = spilled_file {
-                use tokio::io::AsyncWriteExt;
-                size_bytes += chunk.len() as u64;
-                file.write_all(&chunk)
-                    .await
-                    .map_err(|e| AppError::Storage(e.to_string()))?;
-            } else {
-                bytes.extend_from_slice(&chunk);
-                size_bytes += chunk.len() as u64;
-            }
+        if download.is_none() && expected.max(size_bytes) >= STREAM_OFFLOAD_THRESHOLD as u64 {
+            let mut file = PendingDownload::new(app, &content_type)?;
+            file.write(&bytes).await?;
+            bytes = Vec::new();
+            download = Some(file);
         }
-
-        if let Some(mut file) = spilled_file {
-            use tokio::io::AsyncWriteExt;
-            file.flush()
-                .await
-                .map_err(|e| AppError::Storage(e.to_string()))?;
-            saved_path = spilled_path;
-            body_encoding = "file".to_string();
+        if let Some(file) = &mut download {
+            file.write(&chunk).await?;
         } else {
-            let (b, enc) = if is_binary(&content_type) {
-                (
-                    base64::engine::general_purpose::STANDARD.encode(&bytes),
-                    "base64",
-                )
-            } else {
-                (String::from_utf8_lossy(&bytes).into_owned(), "utf8")
-            };
-            body = b;
-            body_encoding = enc.to_string();
+            bytes.extend_from_slice(&chunk);
         }
     }
+
+    let (body, body_encoding, saved_path) = if let Some(file) = download {
+        (String::new(), "file", Some(file.finish().await?))
+    } else if is_binary(&content_type) {
+        (
+            base64::engine::general_purpose::STANDARD.encode(bytes),
+            "base64",
+            None,
+        )
+    } else {
+        (
+            String::from_utf8(bytes)
+                .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()),
+            "utf8",
+            None,
+        )
+    };
 
     let time_ms = start.elapsed().as_millis() as u64;
 
@@ -406,10 +341,47 @@ pub async fn execute(
         size_bytes,
         headers,
         body,
-        body_encoding,
+        body_encoding: body_encoding.into(),
         saved_path,
         cookies: response_cookies,
     })
+}
+
+/// TempPath removes incomplete files on any early return, timeout, or task cancellation.
+struct PendingDownload {
+    file: tokio::fs::File,
+    path: tempfile::TempPath,
+}
+
+fn storage_error(e: std::io::Error) -> AppError {
+    AppError::Storage(e.to_string())
+}
+
+impl PendingDownload {
+    fn new(app: Option<&tauri::AppHandle>, content_type: &str) -> Result<Self, AppError> {
+        let path = crate::store::download_path_for(app, content_type)?;
+        let (file, path) = tempfile::Builder::new()
+            .prefix("restio-response-")
+            .suffix(&format!(".{}", crate::store::ext_for(content_type)))
+            .tempfile_in(path.parent().unwrap_or_else(|| std::path::Path::new(".")))
+            .map_err(storage_error)?
+            .into_parts();
+        Ok(Self {
+            file: tokio::fs::File::from_std(file),
+            path,
+        })
+    }
+
+    async fn write(&mut self, bytes: &[u8]) -> Result<(), AppError> {
+        self.file.write_all(bytes).await.map_err(storage_error)
+    }
+
+    async fn finish(mut self) -> Result<String, AppError> {
+        self.file.flush().await.map_err(storage_error)?;
+        drop(self.file);
+        let path = self.path.keep().map_err(|e| storage_error(e.error))?;
+        Ok(path.to_string_lossy().into_owned())
+    }
 }
 
 /// The final path segment, used as the multipart part's `filename`. Falls back
@@ -507,16 +479,32 @@ mod tests {
                                     break;
                                 }
                                 buf.extend_from_slice(&temp[..n]);
-                                if n < temp.len() {
-                                    break;
+                                if let Some(end) = buf.windows(4).position(|b| b == b"\r\n\r\n") {
+                                    let headers =
+                                        String::from_utf8_lossy(&buf[..end]).to_lowercase();
+                                    let len = headers
+                                        .lines()
+                                        .find_map(|line| {
+                                            line.strip_prefix("content-length:")?
+                                                .trim()
+                                                .parse::<usize>()
+                                                .ok()
+                                        })
+                                        .unwrap_or(0);
+                                    if buf.len() >= end + 4 + len {
+                                        break;
+                                    }
                                 }
                             }
                             let req_text = String::from_utf8_lossy(&buf).to_string();
                             let (status, headers, body) = h(&req_text, &buf);
-                            let mut resp = format!(
-                                "HTTP/1.1 {status} OK\r\nContent-Length: {}\r\nConnection: close\r\n",
-                                body.len()
-                            );
+                            let mut resp = format!("HTTP/1.1 {status} OK\r\nConnection: close\r\n");
+                            if !headers.iter().any(|(name, _)| {
+                                name.eq_ignore_ascii_case("content-length")
+                                    || name.eq_ignore_ascii_case("transfer-encoding")
+                            }) {
+                                resp.push_str(&format!("Content-Length: {}\r\n", body.len()));
+                            }
                             for (k, v) in headers {
                                 resp.push_str(&format!("{k}: {v}\r\n"));
                             }
@@ -805,6 +793,89 @@ mod tests {
                 "join error should be cancellation"
             );
         });
+    }
+
+    #[test]
+    fn rejects_invalid_timeouts_and_large_inputs_before_network_io() {
+        let mut r = req("POST", "https://example.test");
+        assert_eq!(limits::validate(&r).unwrap(), 30_000);
+        for invalid in [0, 99, 600_001, u64::MAX] {
+            r.timeout_ms = Some(invalid);
+            assert!(limits::validate(&r).is_err());
+        }
+        r.timeout_ms = Some(600_000);
+        assert!(limits::validate(&r).is_ok());
+        r.body = "a".repeat(8 * 1024 * 1024);
+        assert!(limits::validate(&r).is_err());
+        assert!(limits::check_response(limits::MAX_TRANSFER).is_ok());
+        assert!(limits::check_response(limits::MAX_TRANSFER + 1).is_err());
+    }
+
+    #[test]
+    fn rejects_excessive_declared_size_without_downloading() {
+        let server = MockServer::start(|_, _| (200, vec![("Content-Length", "268435457")], vec![]));
+        let err = block_on(execute(req("GET", &server.url("/large")), None, None)).unwrap_err();
+        assert!(err.to_string().contains("256 MiB"));
+    }
+
+    #[test]
+    fn spills_chunked_response_without_losing_bytes() {
+        let server = MockServer::start(|_, _| {
+            let mut encoded = b"3\r\nabc\r\n500000\r\n".to_vec();
+            encoded.resize(encoded.len() + STREAM_OFFLOAD_THRESHOLD, b'x');
+            encoded.extend_from_slice(b"\r\n3\r\nend\r\n0\r\n\r\n");
+            (200, vec![("Transfer-Encoding", "chunked")], encoded)
+        });
+        let res = block_on(execute(req("GET", &server.url("/unknown")), None, None)).unwrap();
+        let path = res.saved_path.unwrap();
+        let content = std::fs::read(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(content.len(), STREAM_OFFLOAD_THRESHOLD + 6);
+        assert_eq!(res.size_bytes, content.len() as u64);
+        assert!(content.starts_with(b"abc") && content.ends_with(b"end"));
+    }
+
+    #[test]
+    fn cancelling_removes_incomplete_downloads() {
+        block_on(async {
+            let mut download = PendingDownload::new(None, "text/plain").unwrap();
+            let path = download.path.to_path_buf();
+            download.write(b"partial").await.unwrap();
+            assert!(path.exists());
+            let task = tokio::spawn(async move {
+                std::future::pending::<()>().await;
+                download.finish().await
+            });
+            task.abort();
+            assert!(task.await.unwrap_err().is_cancelled());
+            assert!(!path.exists());
+        });
+    }
+
+    #[test]
+    fn file_budget_is_shared_across_parts() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        file.as_file().set_len(4).unwrap();
+        block_on(async {
+            let mut remaining = 7;
+            let path = file.path().to_str().unwrap();
+            let (_, len) = limits::upload(path, &mut remaining).await.unwrap();
+            assert_eq!(len, 4);
+            assert_eq!(remaining, 3);
+            assert!(limits::upload(path, &mut remaining).await.is_err());
+        });
+    }
+
+    #[test]
+    fn timeout_applies_before_response_headers() {
+        let server = MockServer::start(|_, _| {
+            thread::sleep(Duration::from_millis(500));
+            (200, vec![], vec![])
+        });
+        let mut r = req("GET", &server.url("/delay"));
+        r.timeout_ms = Some(100);
+        let err = block_on(execute(r, None, None)).unwrap_err();
+        assert!(err.to_string().contains("timed out"));
     }
 
     #[test]

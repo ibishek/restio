@@ -145,6 +145,7 @@ export interface Cookie {
 
 /** A raw streaming chunk emitted by the Rust engine over IPC. */
 export interface StreamChunk {
+  truncated?: boolean;
   index: number;
   text: string;
   elapsedMs: number;

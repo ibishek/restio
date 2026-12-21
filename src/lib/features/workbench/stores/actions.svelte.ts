@@ -147,6 +147,7 @@ export async function send(): Promise<void> {
   t.testResults = [];
   t.scriptLogs = [];
   t.streamEvents = [];
+  t.streamTruncated = false;
   t.streamText = "";
   t.isStreaming = false;
   t.streamMetrics = defaultStreamMetrics();
@@ -209,8 +210,10 @@ export async function send(): Promise<void> {
     let streamSwitched = false;
 
     t.response = await sendRequest(runId, resolved, (chunk) => {
+      if (t.currentRunId !== runId || t.cancelled || t.streamTruncated) return;
       const result = streamParser.pushChunk(chunk);
-      if (result.isSse && result.newEvents.length > 0) {
+      t.streamTruncated = result.truncated;
+      if (result.truncated || (result.isSse && result.newEvents.length > 0)) {
         t.isStreaming = true;
         t.streamEvents.push(...result.newEvents);
         if (result.newText) {

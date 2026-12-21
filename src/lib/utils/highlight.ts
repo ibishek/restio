@@ -23,3 +23,30 @@ export function highlightJson(json: string): string {
     return `<span class="${cls}">${match}</span>`;
   });
 }
+
+/** Fall back to the raw body before indentation or thousands of spans can inflate the view. */
+export function formatJsonPreview(text: string): string | null {
+  if (text.length > 512 * 1024) return null;
+  let depth = 0;
+  let tokens = 0;
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted && c === "\\") {
+      i++;
+    } else if (c === '"') {
+      quoted = !quoted;
+    } else if (!quoted) {
+      if (c === "{" || c === "[") depth++;
+      if (c === "}" || c === "]") depth--;
+      if (c === "," || c === ":" || c === "{" || c === "[") tokens++;
+      if (depth > 64 || tokens > 10000) return null;
+    }
+  }
+  try {
+    const formatted = JSON.stringify(JSON.parse(text), null, 2);
+    return formatted.length > 512 * 1024 ? null : formatted;
+  } catch {
+    return null;
+  }
+}
