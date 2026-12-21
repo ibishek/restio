@@ -110,6 +110,8 @@ This document outlines the planned feature backlog, architectural considerations
 
 ## 📌 Phase 4: Security, Network, Polish & Future Capabilities (v0.5.0+)
 
+- [ ] OS-backed credential storage
+
 ### 9. Mutual TLS (mTLS) & Custom CA Certificates
 
 - [ ] **Status:** Backlog
