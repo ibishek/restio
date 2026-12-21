@@ -27,16 +27,37 @@ pub fn parse_set_cookie(
     }
     let value = parsed.value().to_string();
 
-    let req_host = req_url.host_str().unwrap_or("localhost");
-    let domain = match parsed.domain() {
-        Some(d) => d.trim().trim_start_matches('.').to_lowercase(),
-        None => req_host.to_lowercase(),
+    let host = req_url.host_str()?;
+    let (domain, host_only) = match parsed.domain() {
+        None => (host.to_owned(), true),
+        Some(raw) => {
+            // cookie::Cookie::domain already strips one leading dot.
+            let domain = raw.to_ascii_lowercase();
+            if host.parse::<std::net::IpAddr>().is_ok() || host.starts_with('[') {
+                if domain != host {
+                    return None;
+                }
+                (domain, true)
+            } else {
+                if domain.split('.').any(str::is_empty)
+                    || psl::domain(domain.as_bytes()).is_none()
+                    || !domain_matches(host, &domain, false)
+                {
+                    return None;
+                }
+                (domain, false)
+            }
+        }
     };
 
     let path = match parsed.path() {
-        Some(p) if !p.is_empty() => p.to_string(),
-        _ => "/".to_string(),
-    };
+        Some(p) if p.starts_with('/') => p,
+        _ => match req_url.path().rsplit_once('/') {
+            Some((parent, _)) if !parent.is_empty() => parent,
+            _ => "/",
+        },
+    }
+    .to_owned();
 
     let http_only = parsed.http_only().unwrap_or(false);
     let secure = parsed.secure().unwrap_or(false);
@@ -50,29 +71,12 @@ pub fn parse_set_cookie(
     let max_age_secs = parsed.max_age().map(|d| d.whole_seconds());
 
     let current_sec = now_sec();
-    let mut is_expired = false;
-
-    // Check Max-Age <= 0
-    if let Some(ma) = max_age_secs {
-        if ma <= 0 {
-            is_expired = true;
-        }
-    }
-
-    let expires = match parsed.expires() {
-        Some(cookie::Expiration::DateTime(dt)) => {
-            let exp_sec = dt.unix_timestamp();
-            if exp_sec <= current_sec {
-                is_expired = true;
-            }
-            Some(exp_sec)
-        }
-        Some(cookie::Expiration::Session) => None,
-        None => {
-            // If Max-Age is present but not Expires, calculate expires from max_age
-            max_age_secs.map(|ma| current_sec + ma)
-        }
+    // Max-Age takes precedence over Expires, even when both are present.
+    let expires = match max_age_secs {
+        Some(seconds) => Some(current_sec.saturating_add(seconds)),
+        None => parsed.expires_datetime().map(|dt| dt.unix_timestamp()),
     };
+    let is_expired = expires.is_some_and(|expiry| expiry <= current_sec);
 
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -84,6 +88,7 @@ pub fn parse_set_cookie(
         id,
         workspace_id: workspace_id.to_string(),
         domain,
+        host_only,
         path,
         name: name.to_string(),
         value,
@@ -98,6 +103,15 @@ pub fn parse_set_cookie(
     Some((cookie, is_expired))
 }
 
+fn domain_matches(host: &str, domain: &str, host_only: bool) -> bool {
+    host == domain
+        || (!host_only
+            && host.parse::<std::net::IpAddr>().is_err()
+            && host
+                .strip_suffix(domain)
+                .is_some_and(|prefix| prefix.ends_with('.')))
+}
+
 /// Determine whether a cookie matches the given request per RFC 6265 rules.
 pub fn matches_request(
     cookie: &Cookie,
@@ -108,7 +122,7 @@ pub fn matches_request(
 ) -> bool {
     // 1. Expiration check
     if let Some(exp) = cookie.expires {
-        if exp < current_time {
+        if exp <= current_time {
             return false;
         }
     }
@@ -117,17 +131,7 @@ pub fn matches_request(
     let host = req_host.to_lowercase();
     let cookie_domain = cookie.domain.to_lowercase();
 
-    let domain_matches = if host == cookie_domain {
-        true
-    } else if host.ends_with(&format!(".{cookie_domain}")) {
-        // Subdomain matches parent domain (e.g. api.example.com matches example.com)
-        // IP addresses should not match subdomains
-        !host.chars().all(|c| c.is_ascii_digit() || c == '.')
-    } else {
-        false
-    };
-
-    if !domain_matches {
+    if !domain_matches(&host, &cookie_domain, cookie.host_only) {
         return false;
     }
 
@@ -201,6 +205,68 @@ mod tests {
     use super::*;
 
     #[test]
+    fn rejects_unrelated_domains_and_public_suffixes_even_for_deletions() {
+        for (host, domain) in [
+            ("api.example.com", "other.com"),
+            ("api.example.com", "sibling.example.com"),
+            ("notexample.com", "example.com"),
+            ("api.example.com", "com"),
+            ("example.co.uk", "co.uk"),
+            ("project.github.io", "github.io"),
+            ("127.0.0.1", "0.0.1"),
+            ("api.example.com", "..example.com"),
+        ] {
+            let url = Url::parse(&format!("https://{host}/")).unwrap();
+            let header = format!("sid=x; Domain={domain}; Max-Age=0");
+            assert!(
+                parse_set_cookie(&header, &url, "a").is_none(),
+                "{host}: {domain}"
+            );
+        }
+    }
+
+    #[test]
+    fn host_only_and_default_path_limit_cookie_scope() {
+        let url = Url::parse("https://example.com/team/login").unwrap();
+        for header in ["sid=x", "sid=x; Path=relative"] {
+            let (c, _) = parse_set_cookie(header, &url, "a").unwrap();
+            assert!(c.host_only);
+            assert_eq!(c.path, "/team");
+            assert!(matches_request(&c, "example.com", "/team/list", true, 0));
+            assert!(!matches_request(&c, "sub.example.com", "/team", true, 0));
+            assert!(!matches_request(&c, "example.com", "/teams", true, 0));
+        }
+    }
+
+    #[test]
+    fn explicit_parent_domain_allows_sibling_hosts() {
+        let url = Url::parse("https://api.example.com/login").unwrap();
+        let (c, _) = parse_set_cookie("sid=x; Domain=.EXAMPLE.com", &url, "a").unwrap();
+        assert!(!c.host_only);
+        assert!(matches_request(&c, "app.example.com", "/", true, 0));
+    }
+
+    #[test]
+    fn max_age_overrides_expires_and_expires_at_boundary() {
+        let url = Url::parse("https://example.com/").unwrap();
+        let (c, expired) = parse_set_cookie(
+            "sid=x; Max-Age=60; Expires=Wed, 21 Oct 2015 07:28:00 GMT",
+            &url,
+            "a",
+        )
+        .unwrap();
+        assert!(!expired);
+        assert_eq!(c.expires, Some(c.created_at + 60));
+        assert!(!matches_request(
+            &c,
+            "example.com",
+            "/",
+            true,
+            c.created_at + 60
+        ));
+    }
+
+    #[test]
     fn parses_standard_set_cookie() {
         let url = Url::parse("https://api.example.com/v1/auth").unwrap();
         let header = "session_id=secret123; Domain=example.com; Path=/v1; HttpOnly; Secure; SameSite=Lax; Max-Age=3600";
@@ -234,6 +300,7 @@ mod tests {
         let c = Cookie {
             id: "1".into(),
             workspace_id: "ws-1".into(),
+            host_only: false,
             domain: "example.com".into(),
             path: "/v1".into(),
             name: "tok".into(),
@@ -275,6 +342,7 @@ mod tests {
         let c1 = Cookie {
             id: "1".into(),
             workspace_id: "ws-1".into(),
+            host_only: false,
             domain: "example.com".into(),
             path: "/".into(),
             name: "a".into(),
@@ -289,6 +357,7 @@ mod tests {
         let c2 = Cookie {
             id: "2".into(),
             workspace_id: "ws-1".into(),
+            host_only: false,
             domain: "example.com".into(),
             path: "/".into(),
             name: "b".into(),

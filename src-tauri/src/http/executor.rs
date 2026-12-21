@@ -256,7 +256,7 @@ pub async fn execute(
     for cookie_header in resp.headers().get_all(reqwest::header::SET_COOKIE) {
         if let Ok(raw_str) = cookie_header.to_str() {
             if let Some((parsed_cookie, is_expired)) =
-                super::cookies::parse_set_cookie(raw_str, &url, &ws_id)
+                super::cookies::parse_set_cookie(raw_str, resp.url(), &ws_id)
             {
                 if req.use_cookie_jar {
                     if let Some(app) = app {

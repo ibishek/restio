@@ -153,6 +153,7 @@ pub struct Cookie {
     pub id: String,
     pub workspace_id: String,
     pub domain: String,
+    pub host_only: bool,
     pub path: String,
     pub name: String,
     pub value: String,

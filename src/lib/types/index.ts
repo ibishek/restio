@@ -134,6 +134,7 @@ export interface Cookie {
   path: string;
   name: string;
   value: string;
+  hostOnly: boolean;
   httpOnly: boolean;
   secure: boolean;
   sameSite: string;

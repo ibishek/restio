@@ -18,14 +18,21 @@ pub fn get_cookies(
 
 /// Create or update a cookie in the active workspace.
 #[tauri::command]
-pub fn save_cookie(db: tauri::State<'_, Db>, cookie: Cookie) -> Result<(), AppError> {
+pub fn save_cookie(db: tauri::State<'_, Db>, mut cookie: Cookie) -> Result<(), AppError> {
+    cookie.workspace_id = db
+        .active_workspace_id()?
+        .unwrap_or_else(|| "default".into());
+    cookie.host_only = true;
     db.upsert_cookie(&cookie)
 }
 
 /// Delete a cookie by its unique ID.
 #[tauri::command]
 pub fn delete_cookie(db: tauri::State<'_, Db>, id: String) -> Result<(), AppError> {
-    db.delete_cookie_by_id(&id)
+    let ws_id = db
+        .active_workspace_id()?
+        .unwrap_or_else(|| "default".into());
+    db.delete_cookie_by_id(&ws_id, &id)
 }
 
 /// Clear cookies for the active workspace (optionally limited to a specific domain).
