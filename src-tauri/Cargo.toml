@@ -48,7 +48,7 @@ base64 = "0.23"
 # SQLite via rusqlite (Rust owns the DB — the frontend never runs SQL, so no
 # tauri-plugin-sql and no capability grant needed, like std::fs). `bundled`
 # compiles SQLite from source so there's no system-library dependency.
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 cookie = "0.18"
 
 [dev-dependencies]
