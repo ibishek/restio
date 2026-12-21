@@ -372,6 +372,20 @@ as well when you've touched Rust.
 - oxfmt also formats Markdown and JSON. The vendored, hash-locked skills under
   `.agents/` are intentionally excluded — leave that ignore in place.
 
+### Dependency audits
+
+GitHub Actions checks both lockfiles independently on pull requests targeting
+`main`, pushes to `main`, and Mondays at 03:23 UTC. You can also run **Dependency
+audits** manually from the Actions tab. Both checks need network access and run
+separately from `pnpm verify`.
+
+- Run `pnpm run audit:js` to check the entire workspace, including docs and
+  development dependencies. High and critical findings fail the check.
+  Run `pnpm audit` to see details for lower severities.
+- Install the Rust scanner once with `cargo install cargo-audit --version 0.23.0 --locked`.
+  Run `pnpm run audit:rust` to check `src-tauri/Cargo.lock` against RustSec.
+  Vulnerabilities fail the check. Informational warnings remain visible in the log.
+
 ## Project Structure
 
 ```
