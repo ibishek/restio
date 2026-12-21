@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "#lib/components/ui/Icon.svelte";
   import { focusTrap } from "#lib/utils/focusTrap";
+  import { scriptTrust } from "./stores/scriptTrust.svelte";
   import { humanMs } from "#lib/utils/format";
   import {
     runnerState,
@@ -40,6 +41,7 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
+    if (scriptTrust.review) return;
     if (e.key === "Escape" && runnerState.open && !runnerState.running) {
       closeRunner();
     }
@@ -57,7 +59,7 @@
     }}
   >
     <div
-      use:focusTrap
+      use:focusTrap={!scriptTrust.review}
       role="dialog"
       aria-modal="true"
       aria-label="Collection Runner"
@@ -161,6 +163,7 @@
                   id="runner-delay"
                   type="number"
                   min="0"
+                  max="60000"
                   step="50"
                   placeholder="0"
                   bind:value={runnerState.config.delayMs}

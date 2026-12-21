@@ -149,7 +149,18 @@ credential has already been shared, rotate it with its issuer.
 
 ## Scripting & Testing (`rio.*` / `io.*`)
 
-RestIO includes a sandboxed JavaScript runtime for automating workflows and verifying responses before and after requests are sent.
+Before sending a scripted request, RestIO shows the pre-request and test code for review.
+Cancel stops the send. Approval lasts for one send or one collection run, including all
+selected iterations. Imported and Git-synced collections cannot carry approval.
+Review the destination and code carefully. Scripts can read enabled environment values,
+change the outgoing URL and body, read responses, and update variables.
+
+Each script runs in a fresh QuickJS WebAssembly context inside a disposable worker.
+The guest has no browser, network, Web Crypto, or Tauri APIs. It supports the RestIO
+API, Faker, timers, and base64 helpers. Limits are five seconds per script, 64 MiB
+of guest heap, 8,388,608 input characters, and 1,048,576 output characters.
+A pre-request runtime error stops that request. Script changes to the URL and
+body apply to the current send and leave the editor draft intact.
 
 ### Execution Lifecycle
 

@@ -1,3 +1,4 @@
+import { buildSync } from "esbuild";
 import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import { sveltekit } from "@sveltejs/kit/vite";
@@ -12,6 +13,20 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vite.dev/config/
 export default defineConfig(async () => ({
   define: {
+    // The API and Faker run entirely inside QuickJS. Only source text enters the worker.
+    __SCRIPT_API__: JSON.stringify(
+      buildSync({
+        entryPoints: ["src/lib/utils/scriptGuest.ts"],
+        tsconfigRaw: {},
+        bundle: true,
+        write: false,
+        format: "iife",
+        globalName: "RestioGuest",
+        target: "es2022",
+        minify: true,
+        charset: "utf8",
+      }).outputFiles[0].text,
+    ),
     __APP_VERSION__: JSON.stringify(appVersion),
   },
   plugins: [

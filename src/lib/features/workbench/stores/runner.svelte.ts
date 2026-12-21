@@ -1,6 +1,7 @@
+import { reviewScripts } from "./scriptTrust.svelte";
 // Collection / Folder multi-request automated test runner.
 
-import { sendRequest } from "#lib/ipc";
+import { sendRequest, cancelRequest } from "#lib/ipc";
 import type {
   Collection,
   Environment,
@@ -19,6 +20,23 @@ import { activeEnvironment, applyEnvUpdates } from "./environments.svelte";
 import { toast } from "#lib/components/ui/toasts.svelte";
 import { uid, type RequestLocation } from "./types";
 import { wb } from "./workbench.svelte";
+
+const MAX_STEPS = 1000;
+const MAX_RESULT_BYTES = 16 * 1024 * 1024;
+const MAX_RUN_BYTES = 1024 * 1024 * 1024;
+let activeRun: AbortController | null = null;
+
+function delay(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    signal.addEventListener("abort", finish);
+  });
+}
 
 interface RunnerState {
   open: boolean;
@@ -141,6 +159,7 @@ export function moveRunnerItem(fromIndex: number, toIndex: number): void {
 
 export function cancelRunner(): void {
   if (!runnerState.running) return;
+  activeRun?.abort();
   runnerState.cancelled = true;
   runnerState.running = false;
   runnerState.endTime = Date.now();
@@ -153,8 +172,13 @@ async function executeRunnerStep(
   stepIndex: number,
   currentEnvMap: Record<string, string>,
   config: RunnerRunConfig,
+  signal: AbortSignal,
 ): Promise<RunnerStepResult> {
   const runId = uid();
+  const workspace = wb.activeWorkspaceId;
+  function checkScope() {
+    if (signal.aborted || workspace !== wb.activeWorkspaceId) throw new Error("Run cancelled");
+  }
   const req = structuredClone(item.request);
   const loc = item.location;
   const logs: string[] = [];
@@ -177,11 +201,13 @@ async function executeRunnerStep(
           body: req.body,
         },
       });
+      checkScope();
+      if (preOut.error) throw new Error(preOut.error);
       if (preOut.logs.length) logs.push(...preOut.logs);
       if (Object.keys(preOut.environmentUpdates).length > 0) {
         Object.assign(currentEnvMap, preOut.environmentUpdates);
         if (config.persistVariables) {
-          applyEnvUpdates(preOut.environmentUpdates);
+          applyEnvUpdates(preOut.environmentUpdates, config.envId);
         }
       }
       if (preOut.requestUpdates?.body !== undefined) {
@@ -193,11 +219,19 @@ async function executeRunnerStep(
       if (preOut.requestUpdates?.url !== undefined) {
         req.url = preOut.requestUpdates.url;
       }
-      if (preOut.error) {
-        logs.push(`[Pre-request error] ${preOut.error}`);
-      }
     } catch (err) {
-      logs.push(`[Pre-request error] ${err instanceof Error ? err.message : String(err)}`);
+      return {
+        stepIndex,
+        iteration,
+        requestId: req.id,
+        requestName: req.name || req.url,
+        method: req.method,
+        url: req.url,
+        testResults,
+        logs,
+        passed: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
     }
   }
 
@@ -229,7 +263,15 @@ async function executeRunnerStep(
 
   // 3. Dispatch native HTTP request through Rust
   try {
-    const resp = await sendRequest(runId, resolved);
+    checkScope();
+    const abort = () => {
+      void cancelRequest(runId).catch(() => {});
+    };
+    signal.addEventListener("abort", abort);
+    const resp = await sendRequest(runId, resolved).finally(() =>
+      signal.removeEventListener("abort", abort),
+    );
+    checkScope();
     status = resp.status;
     statusText = resp.statusText;
     timeMs = resp.timeMs;
@@ -248,18 +290,21 @@ async function executeRunnerStep(
           },
           response: resp,
         });
+        checkScope();
         testResults = testOut.testResults;
         if (testOut.logs.length) logs.push(...testOut.logs);
         if (Object.keys(testOut.environmentUpdates).length > 0) {
           Object.assign(currentEnvMap, testOut.environmentUpdates);
           if (config.persistVariables) {
-            applyEnvUpdates(testOut.environmentUpdates);
+            applyEnvUpdates(testOut.environmentUpdates, config.envId);
           }
         }
         if (testOut.error) {
+          error = testOut.error;
           logs.push(`[Test error] ${testOut.error}`);
         }
       } catch (scriptErr) {
+        error = scriptErr instanceof Error ? scriptErr.message : String(scriptErr);
         logs.push(
           `[Test error] ${scriptErr instanceof Error ? scriptErr.message : String(scriptErr)}`,
         );
@@ -295,9 +340,37 @@ async function executeRunnerStep(
 
 /** Launch the execution of the selected requests across all configured iterations. */
 export async function startRunner(): Promise<void> {
-  const enabledItems = runnerState.items.filter((i) => i.enabled);
-  if (runnerState.running || enabledItems.length === 0) return;
+  const selected = runnerState.items.filter((i) => i.enabled);
+  if (runnerState.running || selected.length === 0) return;
 
+  const config = $state.snapshot(runnerState.config);
+  if (
+    !Number.isInteger(config.iterations) ||
+    config.iterations < 1 ||
+    config.iterations > 100 ||
+    selected.length * config.iterations > MAX_STEPS
+  ) {
+    toast.warn("Run too large", "Choose 1–100 iterations and at most 1,000 total requests.");
+    return;
+  }
+  if (!Number.isInteger(config.delayMs) || config.delayMs < 0 || config.delayMs > 60000) {
+    toast.warn("Invalid delay", "Enter a delay from 0 to 60,000 ms.");
+    return;
+  }
+  const enabledItems = selected.map((item) => structuredClone($state.snapshot(item)));
+  const workspace = wb.activeWorkspaceId;
+  if (
+    !(await reviewScripts(
+      enabledItems.map((item) => item.request),
+      config.iterations,
+    )) ||
+    workspace !== wb.activeWorkspaceId ||
+    !runnerState.open ||
+    runnerState.running
+  )
+    return;
+  activeRun = new AbortController();
+  const signal = activeRun.signal;
   runnerState.running = true;
   runnerState.cancelled = false;
   runnerState.results = [];
@@ -305,11 +378,11 @@ export async function startRunner(): Promise<void> {
   runnerState.endTime = null;
 
   // Build the initial variable environment
-  const targetEnv = runnerState.config.envId
-    ? (wb.environments.find((e) => e.id === runnerState.config.envId) ?? activeEnvironment())
+  const targetEnv = config.envId
+    ? wb.environments.find((e) => e.id === config.envId)
     : activeEnvironment();
 
-  const currentEnvMap: Record<string, string> = {};
+  const currentEnvMap: Record<string, string> = Object.create(null);
   if (targetEnv) {
     for (const v of targetEnv.variables) {
       if (v.enabled && v.key) {
@@ -319,21 +392,24 @@ export async function startRunner(): Promise<void> {
   }
 
   let stepCounter = 0;
+  let resultBytes = 0;
+  let transferred = 0;
+  let limitMessage = "";
 
-  for (let iter = 1; iter <= runnerState.config.iterations; iter++) {
-    if (runnerState.cancelled) break;
+  iterations: for (let iter = 1; iter <= config.iterations; iter++) {
+    if (signal.aborted || workspace !== wb.activeWorkspaceId) break;
     runnerState.currentIteration = iter;
 
     for (let i = 0; i < enabledItems.length; i++) {
-      if (runnerState.cancelled) break;
+      if (signal.aborted || workspace !== wb.activeWorkspaceId) break;
       runnerState.currentStepIndex = i;
       const item = enabledItems[i];
 
-      if (runnerState.config.delayMs > 0 && (iter > 1 || i > 0)) {
+      if (config.delayMs > 0 && (iter > 1 || i > 0)) {
         // oxlint-disable-next-line no-await-in-loop
-        await new Promise((r) => setTimeout(r, runnerState.config.delayMs));
+        await delay(config.delayMs, signal);
       }
-      if (runnerState.cancelled) break;
+      if (signal.aborted || workspace !== wb.activeWorkspaceId) break;
 
       stepCounter++;
       // oxlint-disable-next-line no-await-in-loop
@@ -342,27 +418,44 @@ export async function startRunner(): Promise<void> {
         iter,
         stepCounter,
         currentEnvMap,
-        runnerState.config,
+        config,
+        signal,
       );
-
+      if (signal.aborted) return;
+      resultBytes += new TextEncoder().encode(JSON.stringify(stepResult)).length;
+      if (resultBytes > MAX_RESULT_BYTES) {
+        limitMessage = "Results exceeded 16 MiB. Only earlier steps are shown.";
+        break iterations;
+      }
       runnerState.results.push(stepResult);
+      transferred += stepResult.sizeBytes ?? 0;
+      if (transferred >= MAX_RUN_BYTES && stepCounter < config.iterations * enabledItems.length) {
+        limitMessage = "Responses reached 1 GiB. Remaining requests were skipped.";
+        break iterations;
+      }
 
-      if (runnerState.config.stopOnFailure && !stepResult.passed) {
+      if (config.stopOnFailure && !stepResult.passed) {
         toast.warn("Run stopped on failure", `${item.request.name || item.request.url} failed`);
         break;
       }
     }
 
     if (
-      runnerState.config.stopOnFailure &&
+      config.stopOnFailure &&
       runnerState.results.some((r) => r.iteration === iter && !r.passed)
     ) {
       break;
     }
   }
 
+  if (signal.aborted) return;
+  activeRun = null;
   runnerState.running = false;
   runnerState.endTime = Date.now();
+  if (limitMessage || workspace !== wb.activeWorkspaceId) {
+    toast.warn("Run stopped", limitMessage || "Workspace changed.");
+    return;
+  }
 
   const summary = getRunnerSummary();
   if (summary.totalTests > 0) {
