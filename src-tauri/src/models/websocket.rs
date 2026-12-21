@@ -14,7 +14,11 @@ pub struct WsOutboundMessage {
 
 /// Events emitted from Rust WebSocket manager to frontend.
 #[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "type")]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "type"
+)]
 pub enum WsEvent {
     Connected {
         connection_id: String,

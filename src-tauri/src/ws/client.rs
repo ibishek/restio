@@ -89,10 +89,10 @@ impl WsConnectionRegistry {
 /// converts `http://` -> `ws://` and `https://` -> `wss://`, or prepends `ws://`.
 pub fn normalize_ws_url(raw: &str) -> String {
     let trimmed = raw.trim();
-    if trimmed.starts_with("https://") {
-        format!("wss://{}", &trimmed["https://".len()..])
-    } else if trimmed.starts_with("http://") {
-        format!("ws://{}", &trimmed["http://".len()..])
+    if let Some(rest) = trimmed.strip_prefix("https://") {
+        format!("wss://{rest}")
+    } else if let Some(rest) = trimmed.strip_prefix("http://") {
+        format!("ws://{rest}")
     } else if trimmed.starts_with("wss://") || trimmed.starts_with("ws://") {
         trimmed.to_string()
     } else {
@@ -284,7 +284,7 @@ pub async fn connect(
                         }
                         Some(WsOutboundCommand::Ping) => {
                             last_ping = Some(Instant::now());
-                            if let Err(e) = ws_sink.send(Message::Ping(vec![].into())).await {
+                            if let Err(e) = ws_sink.send(Message::Ping(vec![])).await {
                                 let _ = channel_clone.send(WsEvent::Error {
                                     connection_id: conn_id_clone.clone(),
                                     message: format!("Failed to send ping: {e}"),
@@ -393,7 +393,11 @@ mod tests {
             timestamp_ms: 1000,
         };
         let json = serde_json::to_string(&msg).unwrap();
-        assert!(json.contains("\"connectionId\":\"conn-1\""), "JSON was: {}", json);
+        assert!(
+            json.contains("\"connectionId\":\"conn-1\""),
+            "JSON was: {}",
+            json
+        );
         assert!(json.contains("\"sizeBytes\":5"), "JSON was: {}", json);
         assert!(json.contains("\"timestampMs\":1000"), "JSON was: {}", json);
 
@@ -404,7 +408,15 @@ mod tests {
             timestamp_ms: 2000,
         };
         let pong_json = serde_json::to_string(&pong).unwrap();
-        assert!(pong_json.contains("\"latencyMs\":42"), "JSON was: {}", pong_json);
-        assert!(pong_json.contains("\"connectionId\":\"conn-2\""), "JSON was: {}", pong_json);
+        assert!(
+            pong_json.contains("\"latencyMs\":42"),
+            "JSON was: {}",
+            pong_json
+        );
+        assert!(
+            pong_json.contains("\"connectionId\":\"conn-2\""),
+            "JSON was: {}",
+            pong_json
+        );
     }
 }

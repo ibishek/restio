@@ -481,7 +481,10 @@ function handleWsEvent(t: Tab, event: WsEvent): void {
   switch (event.type) {
     case "connected":
       t.wsState = "connected";
-      t.wsConnectedAt = event.timestampMs ?? (event as unknown as { timestamp_ms?: number }).timestamp_ms ?? Date.now();
+      t.wsConnectedAt =
+        event.timestampMs ??
+        (event as unknown as { timestamp_ms?: number }).timestamp_ms ??
+        Date.now();
       t.error = null;
       toast.success("WebSocket connected", event.url);
       break;
@@ -521,9 +524,7 @@ function handleWsEvent(t: Tab, event: WsEvent): void {
       break;
 
     case "pong": {
-      const latency =
-        event.latencyMs ??
-        (event as unknown as { latency_ms?: number }).latency_ms;
+      const latency = event.latencyMs ?? (event as unknown as { latency_ms?: number }).latency_ms;
       if (latency !== undefined) {
         t.wsLastPingRttMs = latency;
       }
