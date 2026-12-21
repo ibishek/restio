@@ -20,6 +20,7 @@
      *  h-full` when the input must fill a flex row). */
     containerClass = "",
     spellcheck = false,
+    secret = false,
     /** Fired after the value settles (native change / picking a suggestion) —
      *  use to persist, e.g. commitCollections. */
     onchange = undefined,
@@ -33,6 +34,7 @@
     class?: string;
     containerClass?: string;
     spellcheck?: boolean;
+    secret?: boolean;
     onchange?: () => void;
     oninput?: () => void;
     onpaste?: (e: ClipboardEvent) => void;
@@ -43,7 +45,7 @@
 
   // Colored segments drawn behind the (transparent-text) input. Reactive to the
   // value and the active environment (a token flips brand↔warn when env changes).
-  const segments = $derived(splitVars(value));
+  const segments = $derived(secret ? [] : splitVars(value));
   const defined = $derived(new Set(activeEnvKeys()));
 
   // ── `{{var}}` autocomplete ──────────────────────────────────────────────
@@ -158,7 +160,7 @@
   }
 
   function handleMouseMove(e: MouseEvent) {
-    if (menu || !inputEl) {
+    if (secret || menu || !inputEl) {
       if (hoveredVar) hoveredVar = null;
       return;
     }
@@ -222,9 +224,11 @@
     {placeholder}
     {spellcheck}
     aria-label={ariaLabel}
-    type="text"
+    type={secret ? "password" : "text"}
     autocomplete="off"
-    style="color: transparent; background: transparent; caret-color: var(--color-ink)"
+    style:color={secret ? "var(--color-ink)" : "transparent"}
+    style:background="transparent"
+    style:caret-color="var(--color-ink)"
     oninput={onInput}
     onscroll={() => {
       hoveredVar = null;
@@ -274,9 +278,11 @@
             <span class={item.isCurrentEnv ? "text-brand" : "text-ink-muted"}>{"}}"}</span>
           </div>
           <div class="flex items-center gap-2 shrink-0 text-11">
-            <span class="max-w-[150px] truncate text-ink-muted font-mono" title={item.value}>
-              {item.value !== "" ? item.value : "(empty)"}
-            </span>
+            {#if !secret}
+              <span class="max-w-[150px] truncate text-ink-muted font-mono" title={item.value}>
+                {item.value !== "" ? item.value : "(empty)"}
+              </span>
+            {/if}
             <span
               class="rounded px-1.5 py-0.5 text-9 font-sans font-semibold tracking-wide border {item.isCurrentEnv
                 ? 'border-brand/40 bg-brand/10 text-brand'

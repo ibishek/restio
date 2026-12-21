@@ -57,6 +57,7 @@ impl Db {
         init_schema(&conn)?;
         let db = Db(Mutex::new(conn));
         db.migrate_from_json(app)?;
+        db.redact_existing_history()?;
         db.ensure_default_collections_path(app)?;
         db.ensure_default_workspace(app)?;
         Ok(db)
@@ -195,6 +196,35 @@ impl Db {
 
     // ── history (tabular) ────────────────────────────────────────────────────
 
+    // Update only changed rows. Keep row IDs and ordering intact on upgrade.
+    fn redact_existing_history(&self) -> Result<(), AppError> {
+        let mut conn = self.0.lock().unwrap();
+        let tx = conn.transaction().map_err(storage)?;
+        {
+            let mut query = tx
+                .prepare("SELECT id, data FROM history")
+                .map_err(storage)?;
+            let rows = query
+                .query_map([], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                })
+                .map_err(storage)?;
+            for row in rows {
+                let (id, raw) = row.map_err(storage)?;
+                let entry: Value = serde_json::from_str(&raw).map_err(storage)?;
+                let safe = crate::credentials::history(&entry);
+                if entry != safe {
+                    tx.execute(
+                        "UPDATE history SET data = ?1 WHERE id = ?2",
+                        params![safe.to_string(), id],
+                    )
+                    .map_err(storage)?;
+                }
+            }
+        }
+        tx.commit().map_err(storage)
+    }
+
     /// Load the send log as a JSON array, newest first.
     pub fn load_history(&self) -> Result<Value, AppError> {
         let conn = self.0.lock().unwrap();
@@ -225,7 +255,7 @@ impl Db {
         for entry in entries {
             let id = entry.get("id").and_then(Value::as_str).unwrap_or_default();
             let at = entry.get("at").and_then(Value::as_i64).unwrap_or(0);
-            let data = serde_json::to_string(entry).map_err(storage)?;
+            let data = crate::credentials::history(entry).to_string();
             tx.execute(
                 "INSERT INTO history(id, at, data) VALUES(?1, ?2, ?3)",
                 params![id, at, data],
@@ -237,10 +267,15 @@ impl Db {
     }
 
     /// Append a single history entry and prune old records past `max_entries`.
-    pub fn append_history_entry(&self, entry: &Value, max_entries: usize) -> Result<(), AppError> {
+    pub fn append_history_entry(
+        &self,
+        entry: &Value,
+        max_entries: usize,
+    ) -> Result<Value, AppError> {
         let id = entry.get("id").and_then(Value::as_str).unwrap_or_default();
         let at = entry.get("at").and_then(Value::as_i64).unwrap_or(0);
-        let data = serde_json::to_string(entry).map_err(storage)?;
+        let safe = crate::credentials::history(entry);
+        let data = safe.to_string();
 
         let mut conn = self.0.lock().unwrap();
         let tx = conn.transaction().map_err(storage)?;
@@ -261,7 +296,7 @@ impl Db {
         .map_err(storage)?;
 
         tx.commit().map_err(storage)?;
-        Ok(())
+        Ok(safe)
     }
 
     /// Delete a single history entry by id.
@@ -808,6 +843,31 @@ mod tests {
         assert_eq!(db.active_workspace_id().unwrap().as_deref(), Some("b"));
         assert!(db.load_document("environments:a").unwrap().is_null());
         assert_eq!(db.load_environments().unwrap(), json!([{ "id": "e2" }]));
+    }
+
+    #[test]
+    fn history_redacts_appends_replacements_and_legacy_rows() {
+        let db = Db::open_in_memory();
+        let raw = json!({"id":"h", "at":1, "request":{
+            "url":"https://example.org/?token=private",
+            "headers":[{"key":"Authorization","value":"private"}],
+            "auth":{"basic":{"password":"private"}},
+            "body":"opaque private text",
+            "savedResponses":[{"body":"private"}],
+            "preRequestScript":"private"
+        }});
+        let safe = db.append_history_entry(&raw, 200).unwrap();
+        assert!(!safe.to_string().contains("private"));
+        assert_eq!(db.load_history().unwrap()[0], safe);
+        db.save_history(&json!([raw])).unwrap();
+        assert_eq!(db.load_history().unwrap()[0], safe);
+        db.0.lock()
+            .unwrap()
+            .execute("UPDATE history SET data = ?1", [raw.to_string()])
+            .unwrap();
+        db.redact_existing_history().unwrap();
+        db.redact_existing_history().unwrap();
+        assert_eq!(db.load_history().unwrap()[0], safe);
     }
 
     #[test]

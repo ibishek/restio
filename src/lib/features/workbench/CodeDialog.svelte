@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useSafeExport } from "./stores/safeExport.svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
   import { focusTrap } from "#lib/utils/focusTrap";
   import { CODE_TARGETS, generateCode, type CodeTarget } from "#lib/utils/codegen";
@@ -16,7 +17,7 @@
   const tab = $derived(activeTab()!); // mounted within RequestPanel — a tab is always open
 
   let target = $state<CodeTarget>("curl");
-  let resolveVars = $state(true);
+  let resolveVars = $state(false);
   let copied = $state(false);
   let query = $state("");
   let searchInput: HTMLInputElement | undefined = $state();
@@ -48,18 +49,24 @@
     return t ? `${t.lang} · ${t.label}` : "";
   });
 
-  // Generated snippet for the current request + target. Resolves {{vars}} against
-  // the active environment unless the user opts out (raw template).
-  const snippet = $derived.by(() => {
+  function composedRequest() {
     const req = $state.snapshot(tab.request);
-    req.url = composePath(req.url); // apply collection base URL + folder prefixes
-    req.auth = effectiveAuth(tab.requestLocation, req.auth); // resolve inherited auth
-    return generateCode(target, resolveVars ? resolveRequest(req, activeEnvironment()) : req);
+    req.url = composePath(req.url);
+    req.auth = effectiveAuth(tab.requestLocation, req.auth);
+    return req;
+  }
+
+  const preview = useSafeExport(() => open && !resolveVars ? composedRequest() : null);
+  const snippet = $derived.by(() => {
+    if (!open) return "";
+    const req = resolveVars ? resolveRequest(composedRequest(), activeEnvironment()) : preview.data;
+    return req ? generateCode(target, req) : "";
   });
 
   const hasEnv = $derived(activeEnvironment() !== null);
 
   function close() {
+    resolveVars = false;
     open = false;
     query = "";
   }
@@ -102,6 +109,7 @@
         <span id="code-dialog-title" class="text-sm font-semibold">Generate code</span>
         <span class="text-11 text-ink-faint">· {activeLabel}</span>
         <button
+          disabled={!snippet}
           onclick={copy}
           class="ml-auto flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors"
           class:border-brand={copied}
@@ -174,7 +182,7 @@
 
         <!-- Snippet -->
         <div class="min-h-0 flex-1 overflow-auto bg-canvas/40">
-          <pre class="p-4 font-mono text-13 leading-relaxed whitespace-pre text-ink"><code>{snippet}</code></pre>
+          <pre class="p-4 font-mono text-13 leading-relaxed whitespace-pre text-ink"><code>{snippet || preview.error || "Preparing preview…"}</code></pre>
         </div>
       </div>
 
@@ -182,7 +190,7 @@
       <div class="flex h-11 shrink-0 items-center gap-2 border-t border-line px-3 text-xs">
         <label class="flex items-center gap-2 text-ink-muted">
           <input type="checkbox" bind:checked={resolveVars} class="size-3.5 accent-brand" />
-          Resolve environment variables
+          Include credentials and resolve environment variables
         </label>
         {#if resolveVars && hasEnv}
           <span class="ml-auto flex items-center gap-1 text-ink-faint">

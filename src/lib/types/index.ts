@@ -345,7 +345,7 @@ export interface HistoryEntry {
   id: string;
   /** Epoch milliseconds when the request completed. */
   at: number;
-  /** The request as composed in the editor at send time. */
+  /** The composed request with credentials masked and scripts and local paths removed. */
   request: HttpRequest;
   /** Response status, or `null` when the send errored before a response. */
   status: number | null;

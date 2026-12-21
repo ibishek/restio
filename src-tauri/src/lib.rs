@@ -1,4 +1,5 @@
 mod commands;
+mod credentials;
 mod error;
 mod http;
 mod models;
@@ -57,6 +58,7 @@ pub fn run() {
             cancel_request,
             load_collections,
             save_collections,
+            credentials::redact_for_export,
             get_collections_path,
             set_collections_path,
             load_environments,

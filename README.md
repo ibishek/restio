@@ -104,6 +104,29 @@ pnpm tauri dev
 with hot-reload for the frontend. First run compiles Rust and may take a few
 minutes; later runs are fast.
 
+## Handling credentials
+
+Use environment references such as `{{api_token}}` in requests. RestIO stores collections
+as plaintext JSON and keeps environment values in local SQLite. Masked authentication
+inputs protect against casual viewing. Local storage remains unencrypted.
+
+- History masks recognized credentials and omits scripts, saved examples and local file
+  paths. On startup RestIO applies these rules to existing SQLite history. Reopened
+  requests may need credentials, scripts or attachments restored.
+- Postman collection and OpenAPI previews, downloads and copies use redacted data.
+  Scripts and local paths are removed, and opaque text bodies are masked. Postman
+  environment exports contain keys and enabled flags with blank values.
+- Generated code defaults to a redacted template. Opting into credentials also
+  resolves environment variables. Treat that output as sensitive. Runner reports
+  omit resolved URLs, request names, logs, test names and error text.
+- Git sharing checks known credential fields before committing and checks unpublished
+  versions of the collection file before pushing. Sharing stops when credentials are
+  detected or unrelated files are staged. Review scripts, custom fields, free text,
+  filenames and earlier commits yourself. Field-based checks cannot detect every secret.
+
+Redaction leaves existing collection files, backups and Git history intact. If a real
+credential has already been shared, rotate it with its issuer.
+
 ## Scripting & Testing (`rio.*` / `io.*`)
 
 RestIO includes a sandboxed JavaScript runtime for automating workflows and verifying responses before and after requests are sent.

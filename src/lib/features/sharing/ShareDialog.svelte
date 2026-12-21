@@ -191,8 +191,9 @@
 
       <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <p class="text-xs text-ink-faint">
-          Collections sync over Git. Only requests are shared — environment values stay on your
-          device and never enter the repo.
+          Git shares the collection file, including scripts and saved responses. Use environment
+          references for secrets. Review the file before publishing because automatic checks
+          can miss credentials in scripts, free text and custom fields.
         </p>
 
         {#if error}

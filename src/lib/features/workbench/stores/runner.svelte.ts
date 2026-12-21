@@ -415,7 +415,23 @@ export function getRunnerSummary(): RunnerSummary {
 
 export async function exportRunnerReport(): Promise<void> {
   const summary = getRunnerSummary();
-  const json = JSON.stringify(summary, null, 2);
+  // URLs, logs, error messages and test names can all contain resolved secrets.
+  const steps = summary.steps.map(
+    ({ stepIndex, iteration, method, status, timeMs, sizeBytes, testResults, passed }) => ({
+      stepIndex,
+      iteration,
+      method,
+      status,
+      timeMs,
+      sizeBytes,
+      passed,
+      testResults: testResults.map((test) => ({
+        passed: test.passed,
+        durationMs: test.durationMs,
+      })),
+    }),
+  );
+  const json = JSON.stringify({ ...summary, steps }, null, 2);
   try {
     if (navigator.clipboard) {
       await navigator.clipboard.writeText(json);

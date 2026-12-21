@@ -67,7 +67,7 @@ pub fn save_history(db: tauri::State<'_, Db>, history: Value) -> Result<(), AppE
 }
 
 #[tauri::command]
-pub fn append_history_entry(db: tauri::State<'_, Db>, entry: Value) -> Result<(), AppError> {
+pub fn append_history_entry(db: tauri::State<'_, Db>, entry: Value) -> Result<Value, AppError> {
     db.append_history_entry(&entry, 200)
 }
 

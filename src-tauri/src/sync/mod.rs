@@ -5,9 +5,8 @@
 //! the user's existing SSH keys / credential helpers, so push/pull to GitHub,
 //! GitLab, etc. works without us reimplementing auth.
 //!
-//! Only the collections JSON file is committed. Environments (which hold the
-//! secret-ish values) live in SQLite and never touch the repo, so secrets can't
-//! leak into a shared collection by construction (§8).
+//! Environments stay in SQLite. Scan the collections file for literal credentials
+//! before staging it and verify the staged snapshot before committing.
 
 use std::path::Path;
 use std::process::Command;
@@ -209,12 +208,56 @@ pub fn set_remote(dir: &Path, url: &str) -> Result<(), AppError> {
 /// the user hasn't configured `user.email`, so a commit never fails on a fresh
 /// machine.
 pub fn stage_commit(dir: &Path, file_name: &str, message: &str) -> Result<(), AppError> {
-    run_git(dir, &["add", "--", file_name])?;
-    // `diff --cached --quiet` exits non-zero (→ Err) when something is staged.
-    if run_git(dir, &["diff", "--cached", "--quiet"]).is_ok() {
-        return Ok(()); // nothing to commit
+    let document = crate::store::read_json(&dir.join(file_name))?;
+    crate::credentials::check_shared(&document)?;
+    let path = format!(":(literal){file_name}");
+    run_git(dir, &["add", "--", &path])?;
+    let staged = run_git(dir, &["show", &format!(":./{file_name}")])?;
+    let staged: serde_json::Value = serde_json::from_str(&staged)
+        .map_err(|_| git_err("Cannot verify staged collections JSON"))?;
+    crate::credentials::check_shared(&staged)?;
+    let files = run_git(
+        dir,
+        &["diff", "--cached", "--name-only", "-z", "--no-relative"],
+    )?;
+    if files.is_empty() {
+        return Ok(());
+    }
+    let prefix = run_git(dir, &["rev-parse", "--show-prefix"])?;
+    if files != format!("{prefix}{file_name}\0") {
+        return Err(git_err(
+            "Other files are staged. Commit or unstage them before sharing collections.",
+        ));
     }
     run_git_commit(dir, &["commit", "-m", message])?;
+    Ok(())
+}
+
+/// A clean working copy can still have earlier unpublished snapshots containing secrets.
+pub fn check_outgoing(dir: &Path, file: &str) -> Result<(), AppError> {
+    let path = format!(":(literal){file}");
+    let commits = run_git(
+        dir,
+        &[
+            "log",
+            "--format=%H",
+            "--full-history",
+            "--diff-filter=AM",
+            "HEAD",
+            "--not",
+            "--remotes=origin",
+            "--",
+            &path,
+        ],
+    )?;
+    for commit in commits.lines() {
+        let raw = run_git(dir, &["show", &format!("{commit}:./{file}")])?;
+        let snapshot = serde_json::from_str(&raw)
+            .map_err(|_| git_err("Cannot verify outgoing collections JSON"))?;
+        if crate::credentials::check_shared(&snapshot).is_err() {
+            return Err(git_err("An unpublished collection commit contains apparent credentials. Review the local Git history before publishing."));
+        }
+    }
     Ok(())
 }
 
@@ -326,6 +369,28 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "uses a local Git repository"]
+    fn blocks_credentials_in_worktree_and_unpublished_history() {
+        let work = tmp("credential-check");
+        init(&work).unwrap();
+        let file = "collections.json";
+        let path = work.join(file);
+        fs::write(&path, r#"[{"auth":{"bearer":{"token":"private-value"}}}]"#).unwrap();
+        assert!(stage_commit(&work, file, "blocked").is_err());
+        assert!(run_git(&work, &["ls-files"]).unwrap().is_empty());
+        // Simulate a commit made outside RestIO and a later clean working tree.
+        run_git(&work, &["add", file]).unwrap();
+        run_git_commit(&work, &["commit", "-m", "old"]).unwrap();
+        fs::write(&path, "[]").unwrap();
+        stage_commit(&work, file, "clean").unwrap();
+        assert!(check_outgoing(&work, file).is_err());
+        fs::write(work.join("other.txt"), "other").unwrap();
+        run_git(&work, &["add", "other.txt"]).unwrap();
+        assert!(stage_commit(&work, file, "unrelated").is_err());
+        fs::remove_dir_all(work).unwrap();
+    }
+
+    #[test]
     #[ignore = "shells out to git; run with `cargo test -- --ignored`"]
     fn round_trip_init_commit_push_clone_pull() {
         // A bare repo acts as the shared "remote".
@@ -343,6 +408,7 @@ mod tests {
         init(&work).unwrap();
         fs::write(work.join("collections.json"), "[1,2,3]").unwrap();
         stage_commit(&work, "collections.json", "seed").unwrap();
+        check_outgoing(&work, "collections.json").unwrap();
         set_remote(&work, &remote_url).unwrap();
         push(&work).unwrap();
 
