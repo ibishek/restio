@@ -168,6 +168,14 @@ export async function send(): Promise<void> {
     return;
   }
 
+  const composed = structuredClone($state.snapshot(t.request)) as HttpRequest;
+  const workspace = wb.activeWorkspaceId;
+  let environment = wb.activeEnvId;
+  const sameScope = () =>
+    workspace === wb.activeWorkspaceId && environment === wb.activeEnvId && wb.tabs.includes(t);
+  if (composed.preRequestScript?.trim() || composed.testScript?.trim()) {
+    if (!(await reviewScripts([composed])) || !sameScope() || t.sending) return;
+  }
   const runId = uid();
   t.currentRunId = runId;
   t.cancelled = false;

@@ -7,6 +7,7 @@ mod state;
 mod store;
 mod sync;
 mod tray;
+mod webview;
 mod ws;
 
 use std::sync::Arc;

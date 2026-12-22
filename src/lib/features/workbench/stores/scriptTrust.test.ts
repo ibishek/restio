@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { sendRequest } from "#lib/ipc";
+import { sendRequest, wsConnect } from "#lib/ipc";
 import { send } from "./actions.svelte";
 import { scriptTrust } from "./scriptTrust.svelte";
 import { makeRequest, makeTab } from "./types";
@@ -7,6 +7,7 @@ import { wb } from "./workbench.svelte";
 
 vi.mock("#lib/ipc", () => ({
   sendRequest: vi.fn(),
+  wsConnect: vi.fn(async () => {}),
   appendHistoryEntry: vi.fn(async (entry) => entry),
 }));
 
@@ -50,6 +51,30 @@ describe("script review on Send", () => {
     scriptTrust.review?.finish(false);
     await retry;
     expect(sendRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("discards approval if the workspace changes during review", async () => {
+    const original = wb.activeWorkspaceId;
+    try {
+      const run = send();
+      expect(scriptTrust.review).not.toBeNull();
+      wb.activeWorkspaceId = "another-workspace";
+      scriptTrust.review?.finish(true);
+      await run;
+      expect(sendRequest).not.toHaveBeenCalled();
+      expect(wb.tabs[0].sending).toBe(false);
+    } finally {
+      wb.activeWorkspaceId = original;
+    }
+  });
+
+  it("routes WebSocket sends separately from HTTP scripts", async () => {
+    wb.tabs[0].request.url = "wss://example.test/socket";
+    const run = send();
+    expect(scriptTrust.review).toBeNull();
+    await run;
+    expect(wsConnect).toHaveBeenCalledTimes(1);
+    expect(sendRequest).not.toHaveBeenCalled();
   });
 
   it("skips review for script-free requests", async () => {
