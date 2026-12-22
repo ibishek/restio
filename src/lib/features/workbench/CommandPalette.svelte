@@ -1,11 +1,16 @@
 <script lang="ts">
+  import { Command, Modal } from "#lib/components/ui/controls";
   import { browser } from "$app/env";
   import Icon from "#lib/components/ui/Icon.svelte";
   import { toast } from "#lib/components/ui/toasts.svelte";
-  import type { HttpMethod } from "#lib/types";
-  import { focusTrap } from "#lib/utils/focusTrap";
+  import type { ComponentProps } from "svelte";
+  import { Button } from "#lib/components/ui/button";
+  import { Kbd } from "#lib/components/ui/kbd";
+  import { CornerDownLeft, Search, SearchX } from "@lucide/svelte";
+  import MethodBadge from "./MethodBadge.svelte";
   import {
     filterPaletteItems,
+    parseSearchPrefix,
     flattenRequests,
     type PaletteItem,
   } from "#lib/utils/search";
@@ -14,7 +19,6 @@
     closeCommandPalette,
     createCollection,
     loadRequest,
-    methodColor,
     requestLabel,
     newRequest,
     newSseRequest,
@@ -53,43 +57,23 @@
   const mod = isMac ? "⌘" : "Ctrl";
 
   let query = $state("");
-  let selectedIndex = $state(0);
-  let searchInput: HTMLInputElement | undefined = $state();
-  let listContainer: HTMLUListElement | undefined = $state();
-  let modalEl: HTMLDivElement | undefined = $state();
-  let previousActiveEl: HTMLElement | null = null;
+  let selected = $state("");
+  let searchInput: HTMLInputElement | null = $state(null);
 
-  const FILTERS = [
-    { prefix: ">", label: "> Commands" },
-    { prefix: "/", label: "/ Requests" },
-    { prefix: "hist:", label: "hist: History" },
-    { prefix: "env:", label: "env: Envs" },
-    { prefix: "ws:", label: "ws: Workspaces" },
+  const filters = [
+    { prefix: "", label: "All" },
+    { prefix: ">", label: "Commands" },
+    { prefix: "/", label: "Requests" },
+    { prefix: "hist:", label: "History" },
+    { prefix: "env:", label: "Environments" },
+    { prefix: "ws:", label: "Workspaces" },
   ];
+  const search = $derived(parseSearchPrefix(query));
 
-  // Focus input whenever palette is opened and track previously focused element
-  $effect(() => {
-    if (paletteState.open) {
-      previousActiveEl = document.activeElement as HTMLElement | null;
-      selectedIndex = 0;
-      query = "";
-      setTimeout(() => {
-        searchInput?.focus({ preventScroll: true });
-      }, 30);
-    } else {
-      if (previousActiveEl && typeof previousActiveEl.focus === "function") {
-        previousActiveEl.focus();
-        previousActiveEl = null;
-      }
-    }
-  });
-
-  // Reset selected index on query change
-  $effect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-    query;
-    selectedIndex = 0;
-  });
+  function setPrefix(prefix: string) {
+    query = (prefix ? prefix + " " : "") + search.cleanQuery;
+    searchInput?.focus();
+  }
 
   function close() {
     closeCommandPalette();
@@ -125,7 +109,7 @@
         id: "cmd-new-request",
         category: "commands",
         title: "New request",
-        subtitle: "Create a fresh request tab",
+        subtitle: "Open an HTTP request in a new tab",
         icon: "plus",
         shortcut: [mod, "N"],
         keywords: ["new", "tab", "create", "http"],
@@ -134,8 +118,8 @@
       {
         id: "cmd-new-sse-request",
         category: "commands",
-        title: "New SSE / stream request",
-        subtitle: "Create a request pre-configured with text/event-stream headers",
+        title: "New event stream",
+        subtitle: "Start a request with event stream headers",
         icon: "zap",
         keywords: ["sse", "stream", "streaming", "eventsource", "llm", "event-stream", "new"],
         action: () => newSseRequest(),
@@ -144,7 +128,7 @@
         id: "cmd-new-ws-request",
         category: "commands",
         title: "New WebSocket request",
-        subtitle: "Create a request pre-configured for WebSocket communication (ws:// or wss://)",
+        subtitle: "Connect to a ws:// or wss:// endpoint",
         icon: "globe",
         keywords: ["ws", "wss", "websocket", "socket", "realtime", "stream", "new"],
         action: () => newWsRequest(),
@@ -162,8 +146,8 @@
         id: "cmd-manage-cookies",
         category: "commands",
         title: "Manage cookies",
-        subtitle: "Inspect, edit, or purge cookies in the active workspace cookie jar",
-        icon: "database",
+        subtitle: "Inspect and edit cookies in this workspace",
+        icon: "globe",
         keywords: ["cookie", "cookies", "jar", "session", "auth", "token", "manage"],
         action: () => openCookieManager(),
       },
@@ -193,7 +177,7 @@
         id: "cmd-save-request",
         category: "commands",
         title: "Save request",
-        subtitle: "Commit active request changes to collection",
+        subtitle: "Save changes to the current collection",
         icon: "check",
         shortcut: [mod, "S"],
         keywords: ["save", "commit"],
@@ -205,7 +189,7 @@
         id: "cmd-new-collection",
         category: "commands",
         title: "New collection",
-        subtitle: "Create a new container for organizing requests",
+        subtitle: "Organize requests in a collection",
         icon: "folder",
         keywords: ["collection", "folder", "create"],
         action: () => createCollection(),
@@ -393,302 +377,147 @@
 
   const filteredItems = $derived(filterPaletteItems(allItems, query));
 
-  function getFocusableElements(): HTMLElement[] {
-    if (!modalEl) return [];
-    return Array.from(
-      modalEl.querySelectorAll<HTMLElement>(
-        'input:not([disabled]), button:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])',
-      ),
-    ).filter((el) => el.offsetParent !== null);
-  }
-
-  function handleTab(e: KeyboardEvent) {
-    const focusables = getFocusableElements();
-    if (focusables.length === 0) {
-      e.preventDefault();
-      return;
-    }
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    const active = document.activeElement;
-
-    if (e.shiftKey) {
-      if (active === first || !modalEl?.contains(active)) {
-        e.preventDefault();
-        last.focus();
-        scrollActiveItemIntoView();
-      }
-    } else {
-      if (active === last || !modalEl?.contains(active)) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-  }
-
-  function onWindowFocusIn(e: FocusEvent) {
-    if (!paletteState.open || !modalEl) return;
-    if (!modalEl.contains(e.target as Node)) {
-      e.preventDefault();
-      searchInput?.focus();
-    }
-  }
-
-  function onKeydown(e: KeyboardEvent) {
-    if (!paletteState.open) return;
-
-    if (e.key === "Escape") {
-      e.preventDefault();
-      close();
-      return;
-    }
-
-    if (e.key === "Tab") {
-      handleTab(e);
-      return;
-    }
-
-    if (filteredItems.length === 0) return;
-
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      selectedIndex = (selectedIndex + 1) % filteredItems.length;
-      scrollActiveItemIntoView();
-      const el = listContainer?.querySelector<HTMLElement>(`[data-index="${selectedIndex}"]`);
-      el?.focus();
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      selectedIndex = (selectedIndex - 1 + filteredItems.length) % filteredItems.length;
-      scrollActiveItemIntoView();
-      const el = listContainer?.querySelector<HTMLElement>(`[data-index="${selectedIndex}"]`);
-      el?.focus();
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      const item = filteredItems[selectedIndex];
-      if (item) executeItem(item);
-    } else if (
-      document.activeElement !== searchInput &&
-      e.key.length === 1 &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      !e.altKey
-    ) {
-      searchInput?.focus();
-    }
-  }
-
-  function scrollActiveItemIntoView() {
-    requestAnimationFrame(() => {
-      const activeEl = listContainer?.querySelector<HTMLElement>(`[data-index="${selectedIndex}"]`);
-      activeEl?.scrollIntoView({ block: "nearest" });
-    });
-  }
-
-  function setPrefix(prefix: string) {
-    if (query.trimStart().startsWith(prefix)) {
-      query = "";
-    } else {
-      query = prefix + " ";
-    }
-    searchInput?.focus();
-  }
+  $effect(() => {
+    selected = filteredItems[0]?.id ?? "";
+  });
 </script>
 
-<svelte:window
-  onkeydown={paletteState.open ? onKeydown : undefined}
-  onfocusin={paletteState.open ? onWindowFocusIn : undefined}
-/>
-
 {#if paletteState.open}
-  <!-- Backdrop -->
-  <div
-    class="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-[10vh] p-4 backdrop-blur-sm"
-    role="presentation"
-    onclick={(e) => {
-      if (e.target === e.currentTarget) close();
-    }}
+  <Modal
+    onclose={close}
+    top
+    label="Command palette"
+    class="flex max-h-[78vh] max-w-[640px] flex-col rounded-2xl border-input bg-popover text-popover-foreground"
   >
-    <!-- Modal container -->
-    <div
-      bind:this={modalEl}
-      use:focusTrap
-      role="dialog"
-      aria-modal="true"
-      aria-label="Command Palette"
-      class="flex max-h-[75vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-2xl shadow-black/60 ring-1 ring-black/40"
+    <Command.Root
+      bind:value={selected}
+      shouldFilter={false}
+      loop
+      vimBindings={false}
+      label="Search requests and commands"
+      class="flex min-h-0 flex-col"
     >
-      <!-- Search input header -->
-      <div class="flex h-11 shrink-0 items-center gap-2.5 border-b border-line/70 px-3.5">
-        <Icon name="search" size={15} class="shrink-0 text-ink-faint" />
-        <input
-          bind:this={searchInput}
+      <div class="flex h-14 shrink-0 items-center gap-3 px-4">
+        <Search size={19} class="shrink-0 text-muted-foreground" />
+        <Command.Input
+          bind:ref={searchInput}
           bind:value={query}
-          type="text"
-          placeholder="Search requests, commands, history…"
+          aria-label="Search requests and commands"
+          autocomplete="off"
           spellcheck="false"
-          class="min-w-0 flex-1 bg-transparent text-13 text-ink placeholder:text-ink-faint focus:outline-none"
+          placeholder="Search requests, commands, history…"
+          class="min-w-0 flex-1 bg-transparent text-base placeholder:text-ink-faint"
         />
         {#if query}
-          <button
-            type="button"
-            onclick={() => (query = "")}
+          <Button
+            size="icon-xs"
+            variant="ghost"
             aria-label="Clear search"
-            class="grid size-5.5 place-items-center rounded text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink"
+            onclick={() => {
+              query = "";
+              searchInput?.focus();
+            }}
           >
-            <Icon name="x" size={13} />
-          </button>
+            <Icon name="x" />
+          </Button>
         {/if}
-        <kbd
-          class="flex items-center rounded border border-line bg-panel-2/60 px-1.5 py-0.5 font-mono text-10 text-ink-faint select-none"
+        <Button
+          variant="ghost"
+          size="compact"
+          class="rounded hover:text-foreground"
+          aria-label="Close command palette"
+          onclick={close}
         >
-          ESC
-        </kbd>
+          <Kbd class="border border-border px-1.5">Esc</Kbd>
+        </Button>
       </div>
-
-      <!-- Quick category filter chips -->
-      <div
-        class="flex items-center gap-1.5 overflow-x-auto border-b border-line/60 bg-panel-2/20 px-3.5 py-1.5 text-11 scrollbar-none"
-      >
-        <span class="mr-1 shrink-0 text-10 font-medium text-ink-faint uppercase select-none">Filter:</span>
-        {#each FILTERS as f (f.prefix)}
-          {@const isActive = query.trimStart().startsWith(f.prefix)}
-          <button
-            type="button"
-            onclick={() => setPrefix(f.prefix)}
-            class="shrink-0 rounded-md border px-2 py-0.5 font-mono text-10 transition-colors {isActive
-              ? 'border-brand/50 bg-brand/12 text-brand font-semibold shadow-xs'
-              : 'border-line/70 bg-panel/80 text-ink-muted hover:border-line-strong hover:bg-panel-2 hover:text-ink'}"
+      <div class="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3 pb-3">
+        {#each filters as filter (filter.prefix)}
+          {@const active = parseSearchPrefix(filter.prefix).categoryFilter === search.categoryFilter}
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-pressed={active}
+            title={filter.prefix
+              ? `Filter by ${filter.label.toLowerCase()} (${filter.prefix})`
+              : "Search all categories"}
+            onclick={() => setPrefix(active ? "" : filter.prefix)}
+            class="px-2 text-xs text-muted-foreground aria-pressed:bg-primary/10 aria-pressed:text-primary"
           >
-            {f.label}
-          </button>
+            {filter.label}
+          </Button>
         {/each}
       </div>
-
-      <!-- Result list -->
-      <ul
-        bind:this={listContainer}
-        role="listbox"
-        class="min-h-0 flex-1 overflow-y-auto px-2 pt-1.5 pb-3 space-y-0.5 scroll-pb-3 scroll-pt-2"
-      >
-        {#each filteredItems as item, idx (item.id)}
-          {@const isSelected = idx === selectedIndex}
-          <li role="option" aria-selected={isSelected}>
-            <button
-              data-index={idx}
-              onclick={() => executeItem(item)}
-              onmouseenter={() => (selectedIndex = idx)}
-              onfocus={() => {
-                selectedIndex = idx;
-                scrollActiveItemIntoView();
-              }}
-              class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors {isSelected
-                ? 'bg-brand/10 text-ink ring-1 ring-inset ring-brand/35 shadow-xs'
-                : 'text-ink-muted hover:bg-panel-2/70 hover:text-ink'}"
+      <Command.List aria-label="Search results" class="min-h-0 overflow-y-auto scroll-py-2">
+        <Command.Viewport class="space-y-1 p-2 empty:p-0">
+          {#each filteredItems as item (item.id)}
+            <Command.Item
+              value={item.id}
+              onSelect={() => executeItem(item)}
+              class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left aria-selected:bg-muted"
             >
-              <!-- Icon or Method Badge -->
               {#if item.method}
-                <span
-                  class="w-11 shrink-0 text-center font-mono text-10 font-bold tracking-wider {methodColor(
-                    item.method,
-                  )}"
-                >
-                  {item.method}
-                </span>
-              {:else if item.statusCode !== undefined}
-                <span
-                  class="w-11 shrink-0 text-center font-mono text-10 font-bold tabular-nums {statusTone(
-                    item.statusCode,
-                  )}"
-                >
-                  {item.statusCode || "ERR"}
-                </span>
-              {:else if item.icon}
-                <span class="grid size-6 shrink-0 place-items-center rounded text-ink-muted">
-                  <Icon name={item.icon as any} size={15} />
-                </span>
+                <MethodBadge method={item.method} />
               {:else}
-                <span class="grid size-6 shrink-0 place-items-center rounded text-ink-faint">
-                  <Icon name="code" size={14} />
+                <span
+                  class="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-background text-muted-foreground"
+                >
+                  <Icon name={(item.icon ?? "code") as ComponentProps<typeof Icon>["name"]} size={16} />
                 </span>
               {/if}
-
-              <!-- Title & Subtitle -->
               <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2">
-                  <span class="truncate text-13 font-medium text-ink">
-                    {item.title}
-                  </span>
-                  {#if item.badge && !item.method}
-                    <span
-                      class="rounded px-1.5 py-0.2 font-mono text-9 font-semibold uppercase {item.badgeTone ===
-                      'brand'
-                        ? 'bg-brand/15 text-brand'
-                        : 'bg-panel-2 text-ink-faint'}"
-                    >
-                      {item.badge}
-                    </span>
+                <div class="flex items-center gap-2 text-13 font-medium">
+                  <span class="truncate">{item.title}</span>
+                  {#if item.badgeTone === "brand"}
+                    <span class="text-xs text-primary">{item.badge}</span>
+                  {:else if item.badgeTone === "status"}
+                    <span class="font-mono text-xs {statusTone(item.statusCode ?? 0)}">{item.badge}</span>
                   {/if}
                 </div>
                 {#if item.subtitle}
-                  <p class="truncate text-11 text-ink-faint">
-                    {item.subtitle}
-                  </p>
+                  <p class="truncate text-xs text-muted-foreground">{item.subtitle}</p>
                 {/if}
               </div>
-
-              <!-- Shortcut Keys or Category Tag -->
-              {#if item.shortcut && item.shortcut.length > 0}
-                <span class="flex shrink-0 items-center gap-1">
+              {#if item.shortcut?.length}
+                <span class="flex gap-1">
                   {#each item.shortcut as key (key)}
-                    <kbd
-                      class="grid h-5 min-w-5 place-items-center rounded border border-line bg-panel-2/80 px-1 font-mono text-10 font-medium text-ink-muted shadow-sm"
-                    >
-                      {key}
-                    </kbd>
+                    <Kbd class="border border-border bg-background">{key}</Kbd>
                   {/each}
                 </span>
+              {:else if item.id === selected}
+                <CornerDownLeft size={15} class="text-primary" />
               {:else}
-                <span class="shrink-0 text-10 font-mono text-ink-faint opacity-50 uppercase">
-                  {item.category}
-                </span>
+                <span class="hidden text-11 text-ink-faint capitalize sm:inline">{item.category}</span>
               {/if}
-            </button>
-          </li>
-        {/each}
-
-        {#if filteredItems.length === 0}
-          <div class="flex flex-col items-center justify-center p-8 text-center">
-            <Icon name="search" size={24} class="mb-2 text-ink-faint" />
-            <p class="text-xs font-medium text-ink-muted">No results found for “{query}”</p>
-            <p class="mt-1 text-11 text-ink-faint">
-              Try searching with a different term, or prefix with &gt; for commands or / for requests.
-            </p>
-          </div>
-        {/if}
-      </ul>
-
-      <!-- Footer navigation hints -->
-      <div
-        class="relative z-10 flex h-9 shrink-0 items-center justify-between border-t border-line bg-panel-2/90 px-3.5 text-11 text-ink-faint shadow-xs"
-      >
-        <div class="flex items-center gap-3">
-          <span class="flex items-center gap-1">
-            <kbd class="rounded border border-line bg-panel px-1 text-9 font-semibold">↑↓</kbd>
-            <span>navigate</span>
-          </span>
-          <span class="flex items-center gap-1">
-            <kbd class="rounded border border-line bg-panel px-1 text-9 font-semibold">↵</kbd>
-            <span>select</span>
-          </span>
-          <span class="flex items-center gap-1">
-            <kbd class="rounded border border-line bg-panel px-1 text-9 font-semibold">esc</kbd>
-            <span>close</span>
-          </span>
+            </Command.Item>
+          {/each}
+        </Command.Viewport>
+      </Command.List>
+      {#if filteredItems.length === 0}
+        <div class="flex min-h-0 flex-col items-center gap-3 overflow-auto p-8 text-center">
+          <SearchX size={24} class="text-muted-foreground" />
+          <p class="text-sm font-medium">No matching results</p>
+          <Button
+            size="sm"
+            variant="outline"
+            onclick={() => {
+              query = "";
+              searchInput?.focus();
+            }}
+          >
+            Clear search
+          </Button>
         </div>
-        <span class="font-mono text-10">
+      {/if}
+      <div
+        class="flex h-10 shrink-0 items-center gap-4 border-t border-border bg-card px-4 text-xs text-muted-foreground"
+      >
+        <span class="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> Navigate</span>
+        <span class="flex items-center gap-1"><Kbd>↵</Kbd> Select</span>
+        <span class="ml-auto tabular-nums" role="status">
           {filteredItems.length} result{filteredItems.length === 1 ? "" : "s"}
         </span>
       </div>
-    </div>
-  </div>
+    </Command.Root>
+  </Modal>
 {/if}

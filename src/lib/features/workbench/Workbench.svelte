@@ -1,9 +1,17 @@
 <script lang="ts">
+  import { Menu, MenuItem, MenuSeparator, Splitter } from "#lib/components/ui/controls";
+  import type { Collection } from "#lib/types";
+  import { Columns2, Rows2 } from "@lucide/svelte";
+  import { clampSplit, splitBounds } from "./workbenchLayout";
+  import { Button } from "#lib/components/ui/button";
+  import { Badge } from "#lib/components/ui/badge";
+  import { Separator } from "#lib/components/ui/separator";
+  import { Kbd } from "#lib/components/ui/kbd";
   import { onMount, tick } from "svelte";
   import { browser } from "$app/env";
   import Icon from "#lib/components/ui/Icon.svelte";
+  import ThemeToggle from "#lib/components/ui/ThemeToggle.svelte";
   import Toaster from "#lib/components/ui/Toaster.svelte";
-  import appIcon from "../../../../src-tauri/icons/128x128.png";
   import Sidebar from "./Sidebar.svelte";
   import RequestPanel from "./RequestPanel.svelte";
   import ResponsePanel from "./ResponsePanel.svelte";
@@ -38,18 +46,14 @@
   import { humanBytes, humanMs } from "#lib/utils/format";
 
   onMount(async () => {
-    if (browser) {
-      try {
-        const saved = localStorage.getItem("ag_workbench_split_percent");
-        if (saved) {
-          const val = parseFloat(saved);
-          if (!isNaN(val) && val >= 15 && val <= 85) {
-            splitPercent = val;
-          }
-        }
-      } catch {
-        // ignore
+    try {
+      preferColumns = localStorage.getItem("restio.layout") !== "rows";
+      for (const key of ["rows", "columns"] as const) {
+        const value = Number(localStorage.getItem(splitKeys[key]));
+        if (value >= 15 && value <= 85) positions[key] = value;
       }
+    } catch {
+      // Use the in-memory layout if storage is unavailable.
     }
 
     // Let the UI paint the initial frame first before initiating IPC calls
@@ -81,19 +85,44 @@
   let wsManagerOpen = $state(false);
   let shortcutsOpen = $state(false);
 
-  let splitPercent = $state(50);
+  let postmanOpen = $state(false);
+  let openApiOpen = $state(false);
+  let exportCollection = $state<Collection | null>(null);
+
+  function showTransfer(format: "postman" | "openapi", collection: Collection | null = null) {
+    exportCollection = collection;
+    postmanOpen = format === "postman";
+    openApiOpen = format === "openapi";
+  }
+
+  let mainWidth = $state(0);
+  let preferColumns = $state(true);
+  const canSplit = $derived(mainWidth >= 1000);
+  const columns = $derived(canSplit && preferColumns);
+  const layout = $derived(columns ? "columns" : "rows");
+  const splitKeys = { rows: "ag_workbench_split_percent", columns: "restio.columns.percent" };
+  const positions = $state({ rows: 50, columns: 50 });
+  const bounds = $derived(splitBounds(columns, mainWidth));
+  const splitPercent = $derived(clampSplit(positions[layout], bounds));
   let splitContainer = $state<HTMLElement | undefined>();
   let isDraggingSplit = $state(false);
 
+  function toggleLayout() {
+    preferColumns = !preferColumns;
+    try {
+      localStorage.setItem("restio.layout", preferColumns ? "columns" : "rows");
+    } catch {
+      // The preference still applies for this session.
+    }
+  }
+
   function updateSplit(pct: number) {
-    const clamped = Math.max(15, Math.min(85, Math.round(pct * 10) / 10));
-    splitPercent = clamped;
-    if (browser) {
-      try {
-        localStorage.setItem("ag_workbench_split_percent", clamped.toString());
-      } catch {
-        // ignore
-      }
+    positions[layout] = clampSplit(pct, bounds);
+    if (isDraggingSplit) return;
+    try {
+      localStorage.setItem(splitKeys[layout], String(positions[layout]));
+    } catch {
+      // The divider still works without persistent storage.
     }
   }
 
@@ -102,21 +131,21 @@
   }
 
   function onSplitterPointerDown(e: PointerEvent) {
-    if (!splitContainer) return;
+    if (!splitContainer || e.button !== 0) return;
     e.preventDefault();
     isDraggingSplit = true;
     const container = splitContainer;
 
     const onPointerMove = (ev: PointerEvent) => {
       const rect = container.getBoundingClientRect();
-      if (rect.height <= 0) return;
-      const y = ev.clientY - rect.top;
-      const pct = (y / rect.height) * 100;
-      updateSplit(pct);
+      const length = columns ? rect.width : rect.height;
+      const offset = columns ? ev.clientX - rect.left : ev.clientY - rect.top;
+      if (length > 0) updateSplit((offset / length) * 100);
     };
 
     const onPointerUp = () => {
       isDraggingSplit = false;
+      updateSplit(splitPercent);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
@@ -128,10 +157,10 @@
   }
 
   function onSplitterKeydown(e: KeyboardEvent) {
-    if (e.key === "ArrowUp") {
+    if (e.key === (columns ? "ArrowLeft" : "ArrowUp")) {
       e.preventDefault();
       updateSplit(splitPercent - 2);
-    } else if (e.key === "ArrowDown") {
+    } else if (e.key === (columns ? "ArrowRight" : "ArrowDown")) {
       e.preventDefault();
       updateSplit(splitPercent + 2);
     } else if (e.key === "Home") {
@@ -147,7 +176,10 @@
   }
 
   const anyModalOpen = $derived(
-    envOpen ||
+    postmanOpen ||
+      openApiOpen ||
+      cookieManagerState.open ||
+      envOpen ||
       editorOpen ||
       shareOpen ||
       wsManagerOpen ||
@@ -196,7 +228,7 @@
   function onWindowKey(e: KeyboardEvent) {
     const isMod = e.metaKey || e.ctrlKey;
 
-    if (isMod && !e.altKey) {
+    if (isMod && !e.altKey && (!anyModalOpen || paletteState.open)) {
       if (e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (paletteState.open) closeCommandPalette();
@@ -233,12 +265,12 @@
     if (e.key === "Escape") {
       if (paletteState.open) closeCommandPalette();
       else if (shortcutsOpen) shortcutsOpen = false;
-      else if (tab?.sending) void cancel();
+      else if (!anyModalOpen && tab?.sending) void cancel();
       closeMenus();
       return;
     }
 
-    if (e.key === "?" && !isMod && !isTyping(e)) {
+    if (e.key === "?" && !isMod && !isTyping(e) && (!anyModalOpen || shortcutsOpen)) {
       e.preventDefault();
       shortcutsOpen = !shortcutsOpen;
     }
@@ -252,218 +284,187 @@
   }
 
   // Avatar tints, cycled by member index.
-  const tones = ["bg-emerald-500/80", "bg-sky-500/80", "bg-violet-500/80", "bg-amber-500/80", "bg-rose-500/80"];
+  const tones = [
+    "bg-emerald-500/80",
+    "bg-sky-500/80",
+    "bg-violet-500/80",
+    "bg-amber-500/80",
+    "bg-rose-500/80",
+  ];
   const initials = (name: string) => {
     const parts = name.trim().split(/\s+/).filter(Boolean);
     return parts.length ? (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase() : "?";
   };
 </script>
 
-<svelte:window onclick={closeMenus} onkeydown={onWindowKey} />
+<svelte:window onkeydown={onWindowKey} />
 
 <div class="flex h-dvh flex-col overflow-hidden text-ink">
   <!-- Top bar -->
   <header
-    class="relative z-30 flex h-12 shrink-0 items-center gap-3 border-b border-line bg-panel/70 px-3 backdrop-blur"
+    class="relative z-30 flex h-12 shrink-0 items-center gap-1.5 border-b border-line bg-panel px-2 lg:gap-3 lg:px-3 backdrop-blur"
   >
-    <button
+    <Button
       onclick={toggleSidebar}
       aria-label={wb.sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
       aria-pressed={wb.sidebarCollapsed}
-      title="Toggle sidebar (⌘B)"
-      class="grid size-7 shrink-0 place-items-center rounded-md transition-colors hover:bg-panel-2 hover:text-ink"
-      class:text-ink={wb.sidebarCollapsed}
-      class:text-ink-muted={!wb.sidebarCollapsed}
+      title="Toggle sidebar ({mod}B)"
+      variant="ghost"
+      size="icon-sm"
+      class={wb.sidebarCollapsed ? "text-foreground" : "text-muted-foreground"}
     >
       <Icon name="panel-left" size={16} />
-    </button>
+    </Button>
 
     <div class="flex items-center gap-2">
       <img
-        src={appIcon}
+        src="/icon.png"
         alt="RestIO"
         class="size-7 select-none object-contain drop-shadow-sm"
         width="28"
         height="28"
       />
-      <span class="text-sm font-semibold tracking-tight">RestIO</span>
+      <span class="hidden text-sm font-semibold tracking-tight sm:inline">RestIO</span>
       {#if updater.updateAvailable && updater.latestVersion}
-        <button
+        <Button
+          variant="ghost"
+          size="compact"
           onclick={openReleasePage}
+          aria-label="Open release notes for v{updater.latestVersion}"
           title="New version v{updater.latestVersion} available! Click to view release."
           class="flex items-center gap-1.5 rounded-full bg-brand/15 px-2 py-0.5 font-medium text-10 text-brand transition-colors hover:bg-brand/25"
         >
           <span class="size-1.5 animate-pulse rounded-full bg-brand"></span>
-          <span>v{updater.latestVersion} available</span>
-        </button>
+          <span class="whitespace-nowrap"
+            ><span class="hidden lg:inline">v{updater.latestVersion} available</span><span class="lg:hidden"
+              >Update</span
+            ></span
+          >
+        </Button>
       {:else}
-        <span
-          title="RestIO v{updater.currentVersion}"
-          class="rounded bg-panel-2 px-1.5 py-0.5 font-mono text-10 text-ink-faint select-none"
+        <Badge
+          variant="outline"
+          class="hidden rounded-md px-1.5 font-mono text-[10px] text-muted-foreground lg:inline-flex"
         >
           v{updater.currentVersion}
-        </span>
+        </Badge>
       {/if}
     </div>
 
-    <span class="mx-1 h-5 w-px bg-line"></span>
+    <Separator orientation="vertical" class="mx-1 hidden h-5 data-vertical:self-center sm:block" />
 
     <!-- Workspace switcher -->
     <div class="relative">
-      <button
-        onclick={(e) => {
-          e.stopPropagation();
-          wsOpen = !wsOpen;
-        }}
-        aria-haspopup="menu"
-        aria-expanded={wsOpen}
+      <Menu
+        bind:open={wsOpen}
+        width="w-56"
         class="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink"
       >
-        <Icon name="layers" size={14} />
-        {activeWorkspaceName()}
-        <Icon name="chevron-down" size={13} class="text-ink-faint" />
-      </button>
-
-      {#if wsOpen}
-        <ul
-          role="menu"
-          class="absolute left-0 z-30 mt-1.5 w-56 overflow-hidden rounded-lg border border-line bg-panel py-1 shadow-2xl shadow-black/40"
+        {#snippet trigger()}
+          <Icon name="layers" size={14} />
+          <span class="max-w-[15vw] truncate" title={activeWorkspaceName()}>{activeWorkspaceName()}</span>
+          <Icon name="chevron-down" size={13} class="text-ink-faint" />
+        {/snippet}
+        {#each wb.workspaces as ws (ws.id)}
+          <MenuItem
+            onSelect={() => {
+              chooseWorkspace(ws.id);
+            }}
+          >
+            <Icon name="layers" size={13} class="text-ink-faint" />
+            <span class="min-w-0 flex-1 truncate text-ink">{ws.name}</span>
+            {#if ws.id === wb.activeWorkspaceId}
+              <span class="text-brand"><Icon name="check" size={14} /></span>
+            {/if}
+          </MenuItem>
+        {/each}
+        <MenuSeparator class="my-1 border-t border-line" />
+        <MenuItem
+          onSelect={() => {
+            manageWorkspaces();
+          }}
         >
-          {#each wb.workspaces as ws (ws.id)}
-            <li role="none">
-              <button
-                role="menuitem"
-                onclick={(e) => {
-                  e.stopPropagation();
-                  chooseWorkspace(ws.id);
-                }}
-                class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-panel-2"
-              >
-                <Icon name="layers" size={13} class="text-ink-faint" />
-                <span class="min-w-0 flex-1 truncate text-ink">{ws.name}</span>
-                {#if ws.id === wb.activeWorkspaceId}
-                  <span class="text-brand"><Icon name="check" size={14} /></span>
-                {/if}
-              </button>
-            </li>
-          {/each}
-          <li role="none" class="my-1 border-t border-line"></li>
-          <li role="none">
-            <button
-              role="menuitem"
-              onclick={(e) => {
-                e.stopPropagation();
-                manageWorkspaces();
-              }}
-              class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink"
-            >
-              <Icon name="settings" size={14} />
-              Manage workspaces…
-            </button>
-          </li>
-        </ul>
-      {/if}
+          <Icon name="settings" size={14} />
+          Manage workspaces…
+        </MenuItem>
+      </Menu>
     </div>
 
     <!-- Global Command Palette / Search Trigger -->
-    <button
+    <Button
       type="button"
       onclick={openCommandPalette}
-      class="flex h-8 w-64 items-center justify-between rounded-lg border border-line bg-panel-2/50 px-2.5 text-xs text-ink-muted transition-colors hover:border-line-strong hover:bg-panel-2 hover:text-ink focus-visible:outline-none"
+      aria-label="Search requests and commands"
+      variant="outline"
+      class="mx-auto justify-between text-xs text-muted-foreground md:w-[28vw] md:max-w-sm"
       title="Global Search & Commands ({mod}K)"
     >
       <span class="flex items-center gap-2">
         <Icon name="search" size={13} class="text-ink-faint" />
-        <span>Search or jump to…</span>
+        <span class="hidden md:inline">Search or jump to…</span>
       </span>
-      <kbd
-        class="flex items-center rounded border border-line bg-panel px-1.5 py-0.5 font-mono text-10 font-semibold text-ink-faint shadow-xs"
-      >
-        {mod}K
-      </kbd>
-    </button>
+      <Kbd class="hidden border border-border px-1.5 lg:inline-flex">{mod} K</Kbd>
+    </Button>
 
     <!-- Environment selector -->
-    <div class="relative ml-auto">
-      <button
-        onclick={(e) => {
-          e.stopPropagation();
-          envOpen = !envOpen;
-        }}
-        aria-haspopup="menu"
-        aria-expanded={envOpen}
+    <div class="relative">
+      <Menu
+        align="end"
+        bind:open={envOpen}
+        width="w-56"
         class="flex items-center gap-1.5 rounded-md border border-line bg-panel-2/60 px-2.5 py-1 text-sm transition-colors hover:border-line-strong"
       >
-        <span
-          class="size-2 rounded-full"
-          class:bg-brand={wb.activeEnvId !== null}
-          class:bg-line-strong={wb.activeEnvId === null}
-        ></span>
-        <span class="text-ink">{activeEnvName()}</span>
-        <Icon name="chevron-down" size={13} class="text-ink-faint" />
-      </button>
-
-      {#if envOpen}
-        <ul
-          role="menu"
-          class="absolute right-0 z-30 mt-1.5 w-56 overflow-hidden rounded-lg border border-line bg-panel py-1 shadow-2xl shadow-black/40"
+        {#snippet trigger()}
+          <span
+            class="size-2 rounded-full"
+            class:bg-brand={wb.activeEnvId !== null}
+            class:bg-line-strong={wb.activeEnvId === null}
+          ></span>
+          <span class="max-w-[16vw] truncate text-ink" title={activeEnvName()}>{activeEnvName()}</span>
+          <Icon name="chevron-down" size={13} class="text-ink-faint" />
+        {/snippet}
+        {#each wb.environments as env (env.id)}
+          <MenuItem
+            onSelect={() => {
+              chooseEnv(env.id);
+            }}
+          >
+            <span class="size-2 shrink-0 rounded-full bg-brand"></span>
+            <span class="min-w-0 flex-1 truncate text-ink">{env.name}</span>
+            {#if env.id === wb.activeEnvId}
+              <span class="text-brand"><Icon name="check" size={14} /></span>
+            {/if}
+          </MenuItem>
+        {/each}
+        <MenuItem
+          onSelect={() => {
+            chooseEnv(null);
+          }}
         >
-          {#each wb.environments as env (env.id)}
-            <li role="none">
-              <button
-                role="menuitem"
-                onclick={(e) => {
-                  e.stopPropagation();
-                  chooseEnv(env.id);
-                }}
-                class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-panel-2"
-              >
-                <span class="size-2 shrink-0 rounded-full bg-brand"></span>
-                <span class="min-w-0 flex-1 truncate text-ink">{env.name}</span>
-                {#if env.id === wb.activeEnvId}
-                  <span class="text-brand"><Icon name="check" size={14} /></span>
-                {/if}
-              </button>
-            </li>
-          {/each}
-          <li role="none">
-            <button
-              role="menuitem"
-              onclick={(e) => {
-                e.stopPropagation();
-                chooseEnv(null);
-              }}
-              class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-panel-2"
-            >
-              <span class="size-2 shrink-0 rounded-full bg-line-strong"></span>
-              <span class="min-w-0 flex-1 truncate">No environment</span>
-              {#if wb.activeEnvId === null}
-                <span class="text-brand"><Icon name="check" size={14} /></span>
-              {/if}
-            </button>
-          </li>
-          <li role="none" class="my-1 border-t border-line"></li>
-          <li role="none">
-            <button
-              role="menuitem"
-              onclick={(e) => {
-                e.stopPropagation();
-                manageEnvironments();
-              }}
-              class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink"
-            >
-              <Icon name="settings" size={14} />
-              Manage environments…
-            </button>
-          </li>
-        </ul>
-      {/if}
+          <span class="size-2 shrink-0 rounded-full bg-line-strong"></span>
+          <span class="min-w-0 flex-1 truncate">No environment</span>
+          {#if wb.activeEnvId === null}
+            <span class="text-brand"><Icon name="check" size={14} /></span>
+          {/if}
+        </MenuItem>
+        <MenuSeparator class="my-1 border-t border-line" />
+        <MenuItem
+          onSelect={() => {
+            manageEnvironments();
+          }}
+        >
+          <Icon name="settings" size={14} />
+          Manage environments…
+        </MenuItem>
+      </Menu>
     </div>
+
+    <ThemeToggle />
 
     <!-- Workspace members (Git contributors) -->
     <div class="flex items-center">
       {#if wb.members.length > 0}
-        <div class="flex -space-x-2">
+        <div class="hidden -space-x-2 xl:flex">
           {#each wb.members.slice(0, 4) as m, i (m.email + m.name)}
             <span
               class="grid size-7 place-items-center rounded-full border-2 border-panel text-10 font-bold text-white {tones[
@@ -484,70 +485,89 @@
           {/if}
         </div>
       {/if}
-      <button
+      <Button
         onclick={() => (shareOpen = true)}
-        class="ml-2 flex items-center gap-1.5 rounded-md bg-panel-2 px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
+        aria-label="Share workspace"
+        title="Share workspace"
+        variant="secondary"
+        size="sm"
+        class="xl:ml-2"
       >
         <Icon name="users" size={14} />
-        Share
-      </button>
+        <span class="hidden lg:inline">Share</span>
+      </Button>
     </div>
   </header>
 
   <!-- Body -->
   <div class="flex min-h-0 flex-1">
     {#if !wb.sidebarCollapsed}
-      <Sidebar />
+      <Sidebar onManageEnvironments={manageEnvironments} onTransfer={showTransfer} />
     {/if}
 
-    <main class="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden">
-      <TabStrip />
-      {#if !tab}
-        <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-          <span class="grid size-14 place-items-center rounded-2xl bg-panel-2 text-ink-faint">
-            <Icon name="send" size={26} />
-          </span>
-          <div class="space-y-1">
-            <p class="text-sm font-medium text-ink">No open requests</p>
-            <p class="text-13 text-ink-muted">Pick a request from the sidebar, or create a new one.</p>
-          </div>
-          <button
-            onclick={newRequest}
-            class="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-13 font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
+    <main bind:clientWidth={mainWidth} class="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden">
+      <div class="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-card pr-2">
+        <TabStrip />
+        {#if canSplit && tab?.kind === "request"}
+          <Separator orientation="vertical" class="mx-1 h-4 data-vertical:self-center" />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            class="text-muted-foreground hover:text-foreground"
+            onclick={toggleLayout}
+            aria-label={columns ? "Stack request and response" : "Show request and response side by side"}
+            title={columns ? "Stack request and response" : "Show request and response side by side"}
           >
-            <Icon name="plus" size={14} />
-            New request
-          </button>
+            {#if columns}<Rows2 />{:else}<Columns2 />{/if}
+          </Button>
+        {/if}
+      </div>
+      {#if !tab}
+        <div class="flex min-h-0 flex-1 flex-col overflow-y-auto p-6">
+          <div class="m-auto w-full max-w-sm">
+            <h2 class="mb-4 text-lg font-semibold tracking-tight">Start a request</h2>
+            <div class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-panel">
+              {#each [{ label: "New request", icon: "plus", action: newRequest, key: mod + "N" }, { label: "Search requests and commands", icon: "search", action: openCommandPalette, key: mod + "K" }, { label: "Keyboard shortcuts", icon: "keyboard", action: () => (shortcutsOpen = true), key: "?" }] as const as item (item.label)}
+                <Button
+                  variant="row"
+                  size="row"
+                  onclick={item.action}
+                  class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-panel-2 focus-visible:-outline-offset-2"
+                >
+                  <Icon name={item.icon} size={16} class="shrink-0 text-brand" />
+                  {item.label}
+                  <Kbd class="ml-auto">{item.key}</Kbd>
+                </Button>
+              {/each}
+            </div>
+          </div>
         </div>
       {:else if tab.kind === "container"}
         {#await import("./ContainerEditor.svelte") then { default: ContainerEditor }}
           <ContainerEditor />
         {/await}
       {:else}
-        <div bind:this={splitContainer} class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div
+          bind:this={splitContainer}
+          class="relative flex min-h-0 flex-1 overflow-hidden"
+          class:flex-col={!columns}
+        >
           <div style="flex: 0 0 {splitPercent}%;" class="flex min-h-0 min-w-0 flex-col overflow-hidden">
             <RequestPanel />
           </div>
 
           <!-- Draggable splitter divider -->
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-          <div
-            role="separator"
-            tabindex="0"
-            aria-orientation="horizontal"
+          <Splitter
+            {columns}
+            title="Drag to resize · Double-click to center"
             aria-label="Resize request and response panels"
             aria-valuenow={Math.round(splitPercent)}
-            aria-valuemin={15}
-            aria-valuemax={85}
+            aria-valuemin={bounds.min}
+            aria-valuemax={bounds.max}
             onpointerdown={onSplitterPointerDown}
             ondblclick={resetSplit}
             onkeydown={onSplitterKeydown}
-            class="group relative z-10 flex h-2 shrink-0 -my-1 cursor-row-resize items-center justify-center select-none hover:bg-brand/10 focus:outline-none transition-colors"
-          >
-            <div class="h-px w-full bg-line group-hover:bg-brand group-focus-visible:bg-brand transition-colors"></div>
-            <div class="absolute h-1 w-8 rounded-full bg-line-strong group-hover:bg-brand group-focus-visible:bg-brand transition-colors"></div>
-          </div>
+          />
 
           <div style="flex: 1 1 0%;" class="flex min-h-0 min-w-0 flex-col overflow-hidden">
             <ResponsePanel />
@@ -559,16 +579,20 @@
 
   <!-- Status bar — reflects real request state -->
   <footer
-    class="flex h-7 shrink-0 items-center gap-4 border-t border-line bg-panel/70 px-3 text-11 text-ink-faint backdrop-blur"
+    class="flex h-7 shrink-0 items-center gap-3 overflow-hidden border-t border-line bg-panel px-3 text-xs text-ink-muted whitespace-nowrap backdrop-blur"
   >
-    {#if tab?.kind === "request" && (tab.request.protocol === "websocket" || tab.request.url.trim().startsWith("ws://") || tab.request.url.trim().startsWith("wss://"))}
+    {#if tab?.kind === "request" && (tab.request.protocol === "websocket" || tab.request.url
+          .trim()
+          .startsWith("ws://") || tab.request.url.trim().startsWith("wss://"))}
       {#if tab.wsState === "connected"}
         <span class="flex items-center gap-1.5 font-medium text-emerald-400">
           <span class="size-1.5 rounded-full bg-emerald-400"></span>
           Connected
         </span>
         <span class="tabular-nums">
-          ↓ {tab.wsMessages.filter((m) => m.direction === "in").length} / ↑ {tab.wsMessages.filter((m) => m.direction === "out").length} msgs
+          ↓ {tab.wsMessages.filter((m) => m.direction === "in").length} / ↑ {tab.wsMessages.filter(
+            (m) => m.direction === "out",
+          ).length} msgs
         </span>
       {:else if tab.wsState === "connecting"}
         <span class="flex items-center gap-1.5 font-medium text-amber-400">
@@ -614,17 +638,19 @@
       </span>
     {/if}
 
-    <span class="flex items-center gap-1">
+    <span class="hidden min-w-0 items-center gap-1 md:flex">
       <Icon name="globe" size={12} />
-      {activeEnvName()}
+      <span class="truncate">{activeEnvName()}</span>
     </span>
 
-    <span class="ml-auto flex items-center gap-3">
+    <span class="ml-auto flex shrink-0 items-center gap-3">
       <span class="tabular-nums">
         {wb.history.length}
         {wb.history.length === 1 ? "request" : "requests"}
       </span>
-      <button
+      <Button
+        variant="ghost"
+        size="compact"
         onclick={() => (shortcutsOpen = true)}
         title="Keyboard shortcuts (?)"
         aria-label="Keyboard shortcuts"
@@ -632,7 +658,7 @@
       >
         <Icon name="keyboard" size={12} />
         Shortcuts
-      </button>
+      </Button>
     </span>
   </footer>
 </div>
@@ -676,6 +702,8 @@
 {#if paletteState.open}
   {#await import("./CommandPalette.svelte") then { default: CommandPalette }}
     <CommandPalette
+      onOpenPostmanImport={() => showTransfer("postman")}
+      onOpenOpenApiImport={() => showTransfer("openapi")}
       onOpenEnvEditor={() => (editorOpen = true)}
       onOpenWsManager={() => (wsManagerOpen = true)}
       onOpenShare={() => (shareOpen = true)}
@@ -684,7 +712,27 @@
   {/await}
 {/if}
 {#if isDraggingSplit}
-  <div class="fixed inset-0 z-overlay cursor-row-resize select-none"></div>
+  <div
+    class="fixed inset-0 z-overlay select-none {columns ? 'cursor-col-resize' : 'cursor-row-resize'}"
+  ></div>
+{/if}
+
+{#if postmanOpen}
+  {#await import("./PostmanDialog.svelte") then { default: PostmanDialog }}
+    <PostmanDialog
+      bind:open={postmanOpen}
+      mode={exportCollection ? "export" : "import"}
+      collection={exportCollection}
+    />
+  {/await}
+{:else if openApiOpen}
+  {#await import("./OpenApiDialog.svelte") then { default: OpenApiDialog }}
+    <OpenApiDialog
+      bind:open={openApiOpen}
+      mode={exportCollection ? "export" : "import"}
+      collection={exportCollection}
+    />
+  {/await}
 {/if}
 
 <ConfirmDialog />

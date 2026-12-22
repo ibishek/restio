@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { Input, Menu, MenuItem, MenuSeparator } from "#lib/components/ui/controls";
+  import { Cookie, SlidersHorizontal, FolderOpen, Ellipsis } from "@lucide/svelte";
+  import MethodBadge from "./MethodBadge.svelte";
+  import { Button } from "#lib/components/ui/button";
   import Icon from "#lib/components/ui/Icon.svelte";
   import type { Collection, Folder, HttpRequest } from "#lib/types";
   import {
     wb,
     activeTab,
-    methodColor,
     requestLabel,
     statusTone,
     loadRequest,
@@ -20,14 +23,23 @@
     moveFolder,
     wouldCycle,
     setFolderDeprecated,
+    openCookieManager,
     openRunner,
     type RequestLocation,
   } from "./state.svelte";
 
+  let {
+    onManageEnvironments,
+    onTransfer,
+  }: {
+    onManageEnvironments: () => void;
+    onTransfer: (format: "postman" | "openapi", collection?: Collection) => void;
+  } = $props();
+
   type View = "collections" | "history";
   let view = $state<View>("collections");
   let query = $state("");
-  let searchInput: HTMLInputElement | undefined = $state();
+  let searchInput: HTMLInputElement | null = $state(null);
 
   // ⌘K bumps wb.searchNonce; focus + select the search box in response.
   $effect(() => {
@@ -36,41 +48,6 @@
       searchInput?.select();
     }
   });
-  let openMenu = $state<string | null>(null); // id of the node whose ⋯ menu is open
-  let headerMenu = $state(false); // the "+" (add collection / import) menu
-  let postmanOpen = $state(false);
-  let postmanMode = $state<"import" | "export">("import");
-  let postmanCollection = $state<Collection | null>(null);
-
-  let openApiOpen = $state(false);
-  let openApiMode = $state<"import" | "export">("import");
-  let openApiCollection = $state<Collection | null>(null);
-
-  function openImport() {
-    headerMenu = false;
-    postmanMode = "import";
-    postmanCollection = null;
-    postmanOpen = true;
-  }
-  function openExport(c: Collection) {
-    openMenu = null;
-    postmanMode = "export";
-    postmanCollection = c;
-    postmanOpen = true;
-  }
-
-  function openOpenApiImport() {
-    headerMenu = false;
-    openApiMode = "import";
-    openApiCollection = null;
-    openApiOpen = true;
-  }
-  function openOpenApiExport(c: Collection) {
-    openMenu = null;
-    openApiMode = "export";
-    openApiCollection = c;
-    openApiOpen = true;
-  }
 
   // ── Drag & drop (move requests/folders around the tree) ──────────────────────
   interface Drag {
@@ -221,23 +198,12 @@
 
   const filteredHistory = $derived(
     wb.history.filter(
-      (h) =>
-        h.request.name.toLowerCase().includes(q) || h.request.url.toLowerCase().includes(q),
+      (h) => h.request.name.toLowerCase().includes(q) || h.request.url.toLowerCase().includes(q),
     ),
   );
 
   function toggle(id: string) {
     wb.expanded[id] = !wb.expanded[id];
-  }
-
-  function menu(id: string, e: MouseEvent) {
-    e.stopPropagation();
-    openMenu = openMenu === id ? null : id;
-  }
-
-  function act(fn: () => void) {
-    openMenu = null;
-    fn();
   }
 
   /** Compact "time since" label — "now", "3m", "2h", "5d", else a date. */
@@ -259,122 +225,95 @@
   const isActive = (req: HttpRequest) => tab?.request.id === req.id;
 </script>
 
-<svelte:window
-  onclick={() => {
-    openMenu = null;
-    headerMenu = false;
-  }}
-/>
-
-<aside class="flex w-64 shrink-0 flex-col border-r border-line bg-panel/60 backdrop-blur-sm">
+<aside
+  class="flex w-64 shrink-0 max-md:w-56 flex-col border-r border-line bg-sidebar text-sidebar-foreground"
+>
   <!-- View switcher -->
-  <div class="flex items-center gap-1 px-3 pt-3 pb-2">
-    <div class="flex flex-1 items-center gap-0.5 rounded-md bg-panel-2/60 p-0.5">
-      <button
+  <div class="flex items-center gap-1 px-2 pt-2 pb-2">
+    <div class="flex flex-1 items-center gap-0.5 rounded-md bg-muted p-0.5">
+      <Button
         onclick={() => (view = "collections")}
-        class="flex flex-1 items-center justify-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition-colors"
-        class:bg-panel={view === "collections"}
-        class:text-ink={view === "collections"}
-        class:text-ink-muted={view !== "collections"}
+        variant="ghost"
+        size="sm"
+        aria-pressed={view === "collections"}
+        class="flex-1 px-2 text-xs text-muted-foreground max-md:px-1 aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
       >
         <Icon name="layers" size={13} />
         Collections
-      </button>
-      <button
+      </Button>
+      <Button
         onclick={() => (view = "history")}
-        class="flex flex-1 items-center justify-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition-colors"
-        class:bg-panel={view === "history"}
-        class:text-ink={view === "history"}
-        class:text-ink-muted={view !== "history"}
+        variant="ghost"
+        size="sm"
+        aria-pressed={view === "history"}
+        class="flex-1 px-2 text-xs text-muted-foreground max-md:px-1 aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
       >
         <Icon name="history" size={13} />
         History
-      </button>
+      </Button>
     </div>
     {#if view === "collections"}
       <div class="relative">
-        <button
-          onclick={(e) => {
-            e.stopPropagation();
-            headerMenu = !headerMenu;
-          }}
-          aria-haspopup="menu"
-          aria-expanded={headerMenu}
-          class="grid size-7 shrink-0 place-items-center rounded-md text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink"
+        <Menu
+          align="end"
+          label="Add collection"
           title="Add collection"
-          aria-label="Add collection"
+          width="w-52"
+          class="grid size-7 shrink-0 place-items-center rounded-md text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink"
         >
-          <Icon name="plus" size={16} />
-        </button>
-        {#if headerMenu}
-          <ul
-            role="menu"
-            class="absolute top-8 right-0 z-30 w-52 overflow-hidden rounded-lg border border-line bg-panel py-1 shadow-2xl shadow-black/40"
+          {#snippet trigger()}
+            <Icon name="plus" size={16} />
+          {/snippet}
+          <MenuItem
+            onSelect={() => {
+              createCollection();
+            }}
           >
-            <li role="none">
-              <button
-                role="menuitem"
-                onclick={(e) => {
-                  e.stopPropagation();
-                  headerMenu = false;
-                  createCollection();
-                }}
-                class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink"
-              >
-                <Icon name="plus" size={14} /> New collection
-              </button>
-            </li>
-            <li role="none">
-              <button
-                role="menuitem"
-                onclick={(e) => {
-                  e.stopPropagation();
-                  openImport();
-                }}
-                class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink"
-              >
-                <Icon name="upload" size={14} /> Import Postman…
-              </button>
-            </li>
-            <li role="none">
-              <button
-                role="menuitem"
-                onclick={(e) => {
-                  e.stopPropagation();
-                  openOpenApiImport();
-                }}
-                class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink"
-              >
-                <Icon name="file" size={14} /> Import OpenAPI / Swagger…
-              </button>
-            </li>
-          </ul>
-        {/if}
+            <Icon name="plus" size={14} /> New collection
+          </MenuItem>
+          <MenuItem
+            onSelect={() => {
+              onTransfer("postman");
+            }}
+          >
+            <Icon name="upload" size={14} /> Import Postman…
+          </MenuItem>
+          <MenuItem
+            onSelect={() => {
+              onTransfer("openapi");
+            }}
+          >
+            <Icon name="file" size={14} /> Import OpenAPI / Swagger…
+          </MenuItem>
+        </Menu>
       </div>
     {:else}
-      <button
+      <Button
+        variant="ghost"
+        size="icon-sm"
         onclick={clearHistory}
         disabled={wb.history.length === 0}
-        class="grid size-7 shrink-0 place-items-center rounded-md text-ink-muted transition-colors hover:bg-danger/15 hover:text-danger disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
+        class="shrink-0 text-ink-muted"
         title="Clear history"
         aria-label="Clear history"
       >
         <Icon name="trash" size={15} />
-      </button>
+      </Button>
     {/if}
   </div>
 
-  <div class="px-3 pb-2">
+  <div class="px-3 pb-3">
     <div class="relative">
       <span class="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-faint">
         <Icon name="search" size={14} />
       </span>
-      <input
-        bind:this={searchInput}
+      <Input
+        bind:ref={searchInput}
         bind:value={query}
-        type="text"
+        type="search"
+        aria-label={view === "collections" ? "Search requests" : "Search history"}
         placeholder={view === "collections" ? "Search requests" : "Search history"}
-        class="w-full rounded-md border border-line bg-panel-2/70 py-1.5 pr-2 pl-8 text-sm text-ink placeholder:text-ink-faint focus:border-brand/60 focus:outline-none"
+        class="w-full rounded-md border border-border bg-background py-1.5 pr-2 pl-8 text-13 text-ink placeholder:text-ink-faint focus:border-brand/60 focus:outline-none"
       />
     </div>
   </div>
@@ -385,33 +324,37 @@
         <!-- Search results (flat) -->
         {#each searchResults as r (r.req.id)}
           {@const lbl = requestLabel(r.req)}
-          <button
+          <Button
+            variant="row"
+            size="row"
             onclick={() => loadRequest(r.req, r.loc)}
-            class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-panel-2"
-            class:bg-panel-2={isActive(r.req)}
+            class={{ "bg-panel-2": isActive(r.req) }}
           >
-            <span class="w-11 shrink-0 text-10 font-bold tracking-wider {methodColor(lbl)}">
-              {lbl}
-            </span>
+            <MethodBadge method={lbl} />
             <span class="min-w-0 flex-1">
-              <span class="block truncate text-13 {r.req.deprecated ? 'text-ink-faint line-through' : 'text-ink-muted'}">
+              <span
+                class="block truncate text-13 {r.req.deprecated
+                  ? 'text-ink-faint line-through'
+                  : 'text-ink-muted'}"
+              >
                 {r.req.name}
               </span>
               <span class="block truncate text-10 text-ink-faint">{r.trail}</span>
             </span>
-          </button>
+          </Button>
         {/each}
         {#if searchResults.length === 0}
           <p class="px-3 py-6 text-center text-xs text-ink-faint">No requests match “{query}”.</p>
         {/if}
       {:else}
         {#each wb.collections as collection (collection.id)}
-          {@render container(collection, collectionLoc(collection), true, 0)}
+          {@render container(collection, collectionLoc(collection), true)}
         {/each}
         {#if wb.collections.length === 0}
-          <p class="px-3 py-6 text-center text-xs text-ink-faint">
-            No collections yet. Use + to create one.
-          </p>
+          <div class="flex flex-col items-center gap-3 py-8">
+            <FolderOpen class="text-muted-foreground" size={22} />
+            <Button variant="outline" size="sm" onclick={() => createCollection()}>New collection</Button>
+          </div>
         {/if}
       {/if}
     </nav>
@@ -420,13 +363,8 @@
       {#each filteredHistory as h (h.id)}
         {@const lbl = requestLabel(h.request)}
         <div class="group relative">
-          <button
-            onclick={() => loadRequest(h.request)}
-            class="flex w-full items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-left transition-colors hover:bg-panel-2"
-          >
-            <span class="w-11 shrink-0 text-10 font-bold tracking-wider {methodColor(lbl)}">
-              {lbl}
-            </span>
+          <Button variant="row" size="row" onclick={() => loadRequest(h.request)} class="pr-8">
+            <MethodBadge method={lbl} />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-13 text-ink-muted">
                 {h.request.name || h.request.url}
@@ -443,14 +381,16 @@
                 <span class="ml-auto tabular-nums">{relTime(h.at)}</span>
               </span>
             </span>
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="destructive"
+            size="icon-xs"
             onclick={() => removeHistoryEntry(h.id)}
             aria-label="Remove from history"
-            class="absolute top-1.5 right-1 grid size-6 place-items-center rounded text-ink-faint opacity-0 transition-opacity group-hover:opacity-100 hover:bg-danger/15 hover:text-danger focus-visible:opacity-100"
+            class="bg-transparent"
           >
             <Icon name="x" size={13} />
-          </button>
+          </Button>
         </div>
       {/each}
 
@@ -464,22 +404,27 @@
       {/if}
     </nav>
   {/if}
+  <div class="mt-auto flex shrink-0 flex-col gap-0.5 border-t border-border p-2">
+    <Button
+      variant="ghost"
+      size="sm"
+      class="justify-start gap-2 text-muted-foreground hover:text-foreground"
+      onclick={onManageEnvironments}
+    >
+      <SlidersHorizontal /> Environments
+    </Button>
+    <Button
+      variant="ghost"
+      size="sm"
+      class="justify-start gap-2 text-muted-foreground hover:text-foreground"
+      onclick={openCookieManager}
+    >
+      <Cookie /> Cookies
+    </Button>
+  </div>
 </aside>
 
-{#if postmanOpen}
-  {#await import("./PostmanDialog.svelte") then { default: PostmanDialog }}
-    <PostmanDialog bind:open={postmanOpen} mode={postmanMode} collection={postmanCollection} />
-  {/await}
-{/if}
-
-{#if openApiOpen}
-  {#await import("./OpenApiDialog.svelte") then { default: OpenApiDialog }}
-    <OpenApiDialog bind:open={openApiOpen} mode={openApiMode} collection={openApiCollection} />
-  {/await}
-{/if}
-
-<!-- A collection or folder node (recursive). -->
-{#snippet container(node: Collection | Folder, loc: RequestLocation, isCollection: boolean, depth: number)}
+{#snippet container(node: Collection | Folder, loc: RequestLocation, isCollection: boolean)}
   {@const open = wb.expanded[node.id]}
   <!-- The whole node (header + its body) is a "drop into this container" zone, so
        a request can be dragged out of a folder onto the collection's area. Inner
@@ -492,7 +437,7 @@
     ondragend={endDrag}
   >
     <!-- Drag-to-move is a pointer enhancement; the row's real actions (expand,
-         open, ⋯ menu) are keyboard-accessible <button>s inside. -->
+         open, ⋯ menu) are keyboard-accessible buttons inside. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="group relative flex items-center rounded-md transition-colors {dropTarget === node.id
@@ -500,7 +445,6 @@
           ? 'shadow-drop-indicator'
           : 'bg-brand/10 ring-1 ring-inset ring-brand/50'
         : 'hover:bg-panel-2'}"
-      style="padding-left: {depth * 0.65}rem"
       draggable={!isCollection}
       ondragstart={(e) => {
         if (!isCollection) onDragStart(e, { kind: "folder", loc, id: node.id });
@@ -508,90 +452,86 @@
       ondragover={isCollection ? undefined : (e) => onFolderDragOver(e, loc, node.id)}
       ondrop={isCollection ? undefined : (e) => onFolderDrop(e, loc, node.id)}
     >
-      <button
+      <Button
+        variant="ghost"
+        size="compact"
         onclick={() => toggle(node.id)}
-        class="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-1 pl-1 text-left text-sm font-medium text-ink"
+        aria-expanded={open}
+        class="flex min-w-0 flex-1 shrink justify-start items-center gap-1.5 py-2 pr-1 pl-1 text-left text-13 font-semibold text-ink"
       >
         <span class="text-ink-faint transition-transform duration-200" class:rotate-90={open}>
           <Icon name="chevron-right" size={14} />
         </span>
-        <Icon name={isCollection ? "layers" : "folder"} size={15} class="shrink-0 text-ink-faint" />
+        {#if open}
+          <FolderOpen size={15} class="shrink-0 text-ink-muted" />
+        {:else}
+          <Icon name="folder" size={15} class="shrink-0 text-ink-muted" />
+        {/if}
         <span class="truncate {(node as Folder).deprecated ? 'text-ink-faint line-through' : ''}">
           {node.name}
         </span>
         {#if (node as Folder).deprecated}
-          <span class="shrink-0 rounded bg-warn/15 px-1 text-9 font-medium tracking-wide text-warn uppercase">dep</span>
+          <span class="shrink-0 rounded bg-warn/15 px-1 text-9 font-medium tracking-wide text-warn uppercase"
+            >dep</span
+          >
         {/if}
-        <span class="text-11 tabular-nums text-ink-faint">{countRequests(node)}</span>
-      </button>
-      <button
-        onclick={(e) => menu(node.id, e)}
-        aria-label="Node actions"
-        aria-haspopup="menu"
-        class="mr-1 grid size-6 shrink-0 place-items-center rounded text-ink-faint opacity-0 transition-opacity group-hover:opacity-100 hover:bg-panel hover:text-ink focus-visible:opacity-100"
-        class:opacity-100={openMenu === node.id}
-      >
-        <Icon name="grip" size={14} />
-      </button>
-
-      {#if openMenu === node.id}
-        <ul
-          role="menu"
-          class="absolute top-8 right-1 z-30 w-44 overflow-hidden rounded-lg border border-line bg-panel py-1 shadow-2xl shadow-black/40"
+        <span class="ml-auto rounded bg-muted px-1.5 text-11 font-medium tabular-nums text-muted-foreground"
+          >{countRequests(node)}</span
         >
-          <li role="none">
-            <button role="menuitem" onclick={(e) => { e.stopPropagation(); act(() => openRunner(loc)); }} class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink">
-              <Icon name="send" size={14} /> Run {isCollection ? "collection" : "folder"}
-            </button>
-          </li>
-          <li role="none" class="my-1 border-t border-line"></li>
-          <li role="none">
-            <button role="menuitem" onclick={(e) => { e.stopPropagation(); act(() => addRequestTo(loc)); }} class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink">
-              <Icon name="plus" size={14} /> New request
-            </button>
-          </li>
-          <li role="none">
-            <button role="menuitem" onclick={(e) => { e.stopPropagation(); act(() => { addFolder(loc); }); }} class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink">
-              <Icon name="folder" size={14} /> New folder
-            </button>
-          </li>
-          <li role="none">
-            <button role="menuitem" onclick={(e) => { e.stopPropagation(); act(() => openContainerSettings(loc)); }} class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink">
-              <Icon name="settings" size={14} /> Rename
-            </button>
-          </li>
-          {#if isCollection}
-            <li role="none">
-              <button role="menuitem" onclick={(e) => { e.stopPropagation(); openExport(node as Collection); }} class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink">
-                <Icon name="download" size={14} /> Export (Postman)
-              </button>
-            </li>
-            <li role="none">
-              <button role="menuitem" onclick={(e) => { e.stopPropagation(); openOpenApiExport(node as Collection); }} class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink">
-                <Icon name="file" size={14} /> Export (OpenAPI)
-              </button>
-            </li>
-          {:else}
-            <li role="none">
-              <button role="menuitem" onclick={(e) => { e.stopPropagation(); act(() => setFolderDeprecated(loc, !(node as Folder).deprecated)); }} class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink">
-                <Icon name="alert-triangle" size={14} /> {(node as Folder).deprecated ? "Clear deprecated" : "Mark deprecated"}
-              </button>
-            </li>
-          {/if}
-          <li role="none" class="my-1 border-t border-line"></li>
-          <li role="none">
-            <button role="menuitem" onclick={(e) => { e.stopPropagation(); act(() => deleteContainer(loc)); }} class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-danger/15 hover:text-danger">
-              <Icon name="trash" size={14} /> Delete {isCollection ? "collection" : "folder"}
-            </button>
-          </li>
-        </ul>
-      {/if}
+      </Button>
+      <Menu
+        align="end"
+        label="Actions for {node.name}"
+        width="w-44"
+        class="grid size-6 place-items-center rounded-md text-ink-faint hover:bg-muted hover:text-ink"
+      >
+        {#snippet trigger()}
+          <Ellipsis size={15} />
+        {/snippet}
+        <MenuItem onSelect={() => openRunner(loc)}>
+          <Icon name="send" size={14} /> Run {isCollection ? "collection" : "folder"}
+        </MenuItem>
+        <MenuSeparator class="my-1 border-t border-line" />
+        <MenuItem onSelect={() => addRequestTo(loc)}>
+          <Icon name="plus" size={14} /> New request
+        </MenuItem>
+        <MenuItem
+          onSelect={() => {
+            addFolder(loc);
+          }}
+        >
+          <Icon name="folder" size={14} /> New folder
+        </MenuItem>
+        <MenuItem onSelect={() => openContainerSettings(loc)}>
+          <Icon name="settings" size={14} /> Rename
+        </MenuItem>
+        {#if isCollection}
+          <MenuItem onSelect={() => onTransfer("postman", node as Collection)}>
+            <Icon name="download" size={14} /> Export (Postman)
+          </MenuItem>
+          <MenuItem onSelect={() => onTransfer("openapi", node as Collection)}>
+            <Icon name="file" size={14} /> Export (OpenAPI)
+          </MenuItem>
+        {:else}
+          <MenuItem onSelect={() => setFolderDeprecated(loc, !(node as Folder).deprecated)}>
+            <Icon name="alert-triangle" size={14} />
+            {(node as Folder).deprecated ? "Clear deprecated" : "Mark deprecated"}
+          </MenuItem>
+        {/if}
+        <MenuSeparator class="my-1 border-t border-line" />
+        <MenuItem
+          onSelect={() => deleteContainer(loc)}
+          class="data-highlighted:bg-danger/15 data-highlighted:text-danger"
+        >
+          <Icon name="trash" size={14} /> Delete {isCollection ? "collection" : "folder"}
+        </MenuItem>
+      </Menu>
     </div>
 
     {#if open}
-      <div class="border-l border-line" style="margin-left: {depth * 0.65 + 0.9}rem">
+      <div class="ml-3 border-l border-line pl-1">
         {#each node.folders as f (f.id)}
-          {@render container(f, childLoc(loc, f.id), false, depth + 1)}
+          {@render container(f, childLoc(loc, f.id), false)}
         {/each}
         <ul class="space-y-0.5">
           {#each node.requests as req (req.id)}
@@ -606,28 +546,35 @@
               ondrop={(e) => dropBeforeRequest(e, loc, req.id)}
               ondragend={endDrag}
             >
-              <button
+              <Button
+                variant="row"
+                size="row"
                 onclick={() => loadRequest(req, loc)}
-                class="flex w-full items-center gap-2 rounded-md py-1.5 pr-7 pl-2 text-left transition-colors hover:bg-panel-2"
-                class:bg-panel-2={isActive(req)}
+                aria-current={isActive(req) ? "page" : undefined}
+                class="py-1.5 pr-7 pl-2 text-left transition-colors {isActive(req)
+                  ? 'bg-primary/10 text-foreground ring-1 ring-primary/15 ring-inset'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
               >
-                <span class="w-11 shrink-0 text-10 font-bold tracking-wider {methodColor(lbl)}">
-                  {lbl}
-                </span>
-                <span class="truncate text-13 {req.deprecated ? 'text-ink-faint line-through' : 'text-ink-muted'}">
+                <MethodBadge method={lbl} />
+                <span class="truncate text-13 {req.deprecated ? 'text-ink-faint line-through' : ''}">
                   {req.name}
                 </span>
                 {#if req.deprecated}
-                  <span class="shrink-0 rounded bg-warn/15 px-1 text-9 font-medium tracking-wide text-warn uppercase">dep</span>
+                  <span
+                    class="shrink-0 rounded bg-warn/15 px-1 text-9 font-medium tracking-wide text-warn uppercase"
+                    >dep</span
+                  >
                 {/if}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="destructive"
+                size="icon-xs"
                 onclick={() => requestDeleteRequest(loc, req.id)}
                 aria-label="Delete request"
-                class="absolute top-1.5 right-1 grid size-6 place-items-center rounded text-ink-faint opacity-0 transition-opacity group-hover/req:opacity-100 hover:bg-danger/15 hover:text-danger focus-visible:opacity-100"
+                class="bg-transparent"
               >
                 <Icon name="trash" size={12} />
-              </button>
+              </Button>
             </li>
           {/each}
         </ul>
