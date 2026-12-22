@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Input } from "#lib/components/ui/controls";
+  import { Button } from "#lib/components/ui/button";
   import type { Cookie } from "#lib/types";
 
   let {
@@ -59,7 +61,7 @@
   <!-- Top bar with search and actions -->
   <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
     <div class="flex items-center gap-2">
-      <input
+      <Input
         type="search"
         placeholder="Filter response cookies..."
         bind:value={filter}
@@ -74,10 +76,11 @@
 
     <div class="flex items-center gap-2">
       {#if cookies.length > 0}
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="sm"
           onclick={copyHeaderString}
-          class="flex items-center gap-1.5 rounded border border-line bg-panel-2 px-2.5 py-1 text-xs font-medium text-ink hover:bg-hover transition-colors"
+          class="text-xs"
           title="Copy as 'Cookie: name=val' header string"
         >
           {#if copiedHeader}
@@ -85,17 +88,13 @@
           {:else}
             <span>📋 Copy as Cookie Header</span>
           {/if}
-        </button>
+        </Button>
       {/if}
 
       {#if onManageCookies}
-        <button
-          type="button"
-          onclick={onManageCookies}
-          class="flex items-center gap-1 rounded border border-line bg-panel-2 px-2.5 py-1 text-xs font-medium text-ink hover:bg-hover hover:border-line-strong transition-colors"
-        >
+        <Button variant="outline" size="sm" onclick={onManageCookies} class="text-xs">
           <span>Manage Workspace Cookies ↗</span>
-        </button>
+        </Button>
       {/if}
     </div>
   </div>
@@ -105,22 +104,17 @@
       <div class="rounded-full bg-panel-2 p-3 text-ink-faint mb-2">🍪</div>
       <p class="text-sm font-medium text-ink">No cookies received in this response</p>
       <p class="mt-1 text-xs text-ink-faint max-w-sm">
-        The server did not send any <code>Set-Cookie</code> headers. If session cookies are already saved for this domain, they will be sent automatically.
+        The server did not send any <code>Set-Cookie</code> headers. If session cookies are already saved for this
+        domain, they will be sent automatically.
       </p>
       {#if onManageCookies}
-        <button
-          type="button"
-          onclick={onManageCookies}
-          class="mt-4 text-xs font-medium text-brand hover:underline"
-        >
+        <Button variant="link" size="sm" onclick={onManageCookies} class="mt-4 text-xs text-brand h-auto p-0">
           View all cookies in workspace jar →
-        </button>
+        </Button>
       {/if}
     </div>
   {:else if filteredCookies.length === 0}
-    <div class="py-8 text-center text-xs text-ink-faint">
-      No cookies match your filter.
-    </div>
+    <div class="py-8 text-center text-xs text-ink-faint">No cookies match your filter.</div>
   {:else}
     <div class="overflow-x-auto rounded-lg border border-line">
       <table class="w-full text-left text-xs">
@@ -143,14 +137,15 @@
               <td class="px-3.5 py-2 font-mono text-ink-muted max-w-xs truncate" title={c.value}>
                 <div class="flex items-center gap-1.5">
                   <span class="truncate">{c.value}</span>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="compact"
                     onclick={() => copyValue(c)}
                     class="shrink-0 text-10 text-ink-faint hover:text-ink px-1 rounded hover:bg-hover"
                     title="Copy cookie value"
                   >
                     {copiedId === c.id ? "✓" : "📋"}
-                  </button>
+                  </Button>
                 </div>
               </td>
               <td class="px-3.5 py-2 text-ink-muted font-mono">{c.domain}</td>

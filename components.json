@@ -1,0 +1,17 @@
+{
+  "$schema": "https://shadcn-svelte.com/schema.json",
+  "style": "nova",
+  "tailwind": {
+    "css": "src/routes/app.css",
+    "baseColor": "zinc"
+  },
+  "aliases": {
+    "lib": "#lib",
+    "components": "#lib/components",
+    "ui": "#lib/components/ui",
+    "utils": "#lib/utils/cn",
+    "hooks": "#lib/hooks"
+  },
+  "typescript": true,
+  "registry": "https://shadcn-svelte.com/registry"
+}

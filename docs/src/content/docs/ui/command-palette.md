@@ -54,7 +54,7 @@ Type a prefix at the start of the search input to filter items by category:
 
 ## Universal Accessible Focus Trapping
 
-All dialogs in RestIO (Command Palette, Environment Editor, Collection Runner, OpenAPI modal) implement strict keyboard focus management via `use:focusTrap`:
+The shared Bits UI dialog manages keyboard focus across RestIO.
 
 - Pressing <kbd>Tab</kbd> or <kbd>Shift+Tab</kbd> cycles strictly within the active dialog without leaking focus to background controls.
 - Focused items feature high-contrast, border-hugging inset outlines.

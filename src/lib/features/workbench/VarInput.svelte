@@ -1,12 +1,8 @@
 <script lang="ts">
+  import { HoverPreview, Input, Suggestions } from "#lib/components/ui/controls";
   import { tick } from "svelte";
   import { splitVars } from "#lib/utils/interpolate";
-  import {
-    activeEnvKeys,
-    allAvailableEnvVarItems,
-    getVariableInfo,
-    type EnvVarItem,
-  } from "./state.svelte";
+  import { activeEnvKeys, allAvailableEnvVarItems, getVariableInfo, type EnvVarItem } from "./state.svelte";
 
   let {
     value = $bindable(""),
@@ -40,7 +36,7 @@
     onpaste?: (e: ClipboardEvent) => void;
   } = $props();
 
-  let inputEl = $state<HTMLInputElement>();
+  let inputEl = $state<HTMLInputElement | null>(null);
   let mirrorEl = $state<HTMLDivElement>();
 
   // Colored segments drawn behind the (transparent-text) input. Reactive to the
@@ -212,23 +208,21 @@
         {#if seg.name !== undefined}
           <span
             data-var-name={seg.name}
-            class="{defined.has(seg.name) ? 'text-brand' : 'text-warn'} rounded-xs"
-          >{seg.text}</span>
+            class="{defined.has(seg.name) ? 'text-brand' : 'text-warn'} rounded-xs">{seg.text}</span
+          >
         {:else}{seg.text}{/if}
       {/each}
     </span>
   </div>
-  <input
-    bind:this={inputEl}
+  <Input
+    bind:ref={inputEl}
     bind:value
     {placeholder}
     {spellcheck}
     aria-label={ariaLabel}
     type={secret ? "password" : "text"}
     autocomplete="off"
-    style:color={secret ? "var(--color-ink)" : "transparent"}
-    style:background="transparent"
-    style:caret-color="var(--color-ink)"
+    style="color: {secret ? 'var(--color-ink)' : 'transparent'}; background: transparent; caret-color: var(--color-ink)"
     oninput={onInput}
     onscroll={() => {
       hoveredVar = null;
@@ -250,62 +244,46 @@
 </div>
 
 {#if menu}
-  <ul
-    role="listbox"
-    aria-label="Environment variables"
-    style="position: fixed; left: {menu.left}px; top: {menu.top}px; min-width: {menu.width}px; max-width: 440px;"
-    class="z-50 max-h-56 overflow-y-auto rounded-lg border border-line bg-panel py-1 shadow-2xl shadow-black/50"
+  <Suggestions
+    label="Environment variables"
+    items={menu.items}
+    bind:index={menu.index}
+    left={menu.left}
+    top={menu.top}
+    width={menu.width}
+    onSelect={(item) => choose(item.key)}
   >
-    {#each menu.items as item, i (item.key + item.envName)}
-      <li role="option" aria-selected={i === menu.index}>
-        <button
-          type="button"
-          onmousedown={(e) => {
-            e.preventDefault();
-            void choose(item.key);
-          }}
-          onmouseenter={() => {
-            if (menu) menu.index = i;
-          }}
-          class="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left font-mono text-xs transition-colors {i ===
-          menu.index
-            ? 'bg-panel-2 text-ink'
-            : 'text-ink-muted'}"
+    {#snippet children(item)}
+      <div class="flex items-center gap-1 min-w-0">
+        <span class={item.isCurrentEnv ? "text-brand" : "text-ink-muted"}>{"{{"}</span>
+        <span class="font-semibold text-ink truncate">{item.key}</span>
+        <span class={item.isCurrentEnv ? "text-brand" : "text-ink-muted"}>{"}}"}</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0 text-11">
+        {#if !secret}
+          <span class="max-w-[150px] truncate text-ink-muted font-mono" title={item.value}>
+            {item.value !== "" ? item.value : "(empty)"}
+          </span>
+        {/if}
+        <span
+          class="rounded px-1.5 py-0.5 text-9 font-sans font-semibold tracking-wide border {item.isCurrentEnv
+            ? 'border-brand/40 bg-brand/10 text-brand'
+            : 'border-line bg-panel text-ink-faint'}"
         >
-          <div class="flex items-center gap-1 min-w-0">
-            <span class={item.isCurrentEnv ? "text-brand" : "text-ink-muted"}>{"{{"}</span>
-            <span class="font-semibold text-ink truncate">{item.key}</span>
-            <span class={item.isCurrentEnv ? "text-brand" : "text-ink-muted"}>{"}}"}</span>
-          </div>
-          <div class="flex items-center gap-2 shrink-0 text-11">
-            {#if !secret}
-              <span class="max-w-[150px] truncate text-ink-muted font-mono" title={item.value}>
-                {item.value !== "" ? item.value : "(empty)"}
-              </span>
-            {/if}
-            <span
-              class="rounded px-1.5 py-0.5 text-9 font-sans font-semibold tracking-wide border {item.isCurrentEnv
-                ? 'border-brand/40 bg-brand/10 text-brand'
-                : 'border-line bg-panel text-ink-faint'}"
-            >
-              {item.envName}
-            </span>
-          </div>
-        </button>
-      </li>
-    {/each}
-  </ul>
+          {item.envName}
+        </span>
+      </div>
+    {/snippet}
+  </Suggestions>
 {/if}
 
 {#if hoveredVar}
-  <div
-    role="tooltip"
-    style="position: fixed; left: {hoveredVar.x}px; top: {hoveredVar.y}px;"
-    class="pointer-events-none z-50 flex max-w-sm flex-col gap-1.5 rounded-lg border border-line bg-panel p-2.5 font-mono text-xs shadow-xl shadow-black/50"
-  >
+  <HoverPreview x={hoveredVar.x} y={hoveredVar.y}>
     <div class="flex items-center justify-between gap-3 border-b border-line/60 pb-1.5 font-sans">
       <span class="flex items-center gap-1 font-mono font-semibold text-ink">
-        <span class={hoveredVar.isDefined ? "text-brand" : "text-warn"}>{"{{"}</span>{hoveredVar.name}<span class={hoveredVar.isDefined ? "text-brand" : "text-warn"}>{"}}"}</span>
+        <span class={hoveredVar.isDefined ? "text-brand" : "text-warn"}>{"{{"}</span>{hoveredVar.name}<span
+          class={hoveredVar.isDefined ? "text-brand" : "text-warn"}>{"}}"}</span
+        >
       </span>
       <span
         class="rounded px-1.5 py-0.5 text-10 font-semibold tracking-wide {hoveredVar.isDefined
@@ -319,7 +297,9 @@
     {#if hoveredVar.isDefined}
       <div class="flex flex-col gap-1">
         <span class="font-sans text-10 uppercase tracking-wider text-ink-faint">Resolved Value</span>
-        <div class="max-h-24 overflow-y-auto rounded bg-panel-2 px-2 py-1 text-ink break-all select-all font-mono">
+        <div
+          class="max-h-24 overflow-y-auto rounded bg-panel-2 px-2 py-1 text-ink break-all select-all font-mono"
+        >
           {hoveredVar.value !== "" ? hoveredVar.value : "(empty string)"}
         </div>
       </div>
@@ -333,5 +313,5 @@
         </div>
       {/if}
     {/if}
-  </div>
+  </HoverPreview>
 {/if}

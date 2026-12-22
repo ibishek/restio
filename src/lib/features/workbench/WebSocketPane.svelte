@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Checkbox, ChoiceGroup, FieldLabel, Input, TextArea } from "#lib/components/ui/controls";
+  import { Button } from "#lib/components/ui/button";
   import Icon from "#lib/components/ui/Icon.svelte";
   import { toast } from "#lib/components/ui/toasts.svelte";
   import { humanBytes } from "#lib/utils/format";
@@ -105,11 +107,7 @@
 
   function handleSend() {
     if (!messageDraft.trim()) return;
-    void sendWebSocketMessage(
-      tab,
-      messageDraft.trim(),
-      composerMode === "binary" ? "binary" : "text",
-    );
+    void sendWebSocketMessage(tab, messageDraft.trim(), composerMode === "binary" ? "binary" : "text");
   }
 
   function handleKeydown(e: KeyboardEvent) {
@@ -148,28 +146,38 @@
   }
 </script>
 
-<div class="flex h-full flex-col overflow-hidden bg-surface-base font-sans">
+<div class="flex h-full flex-col overflow-hidden bg-background font-sans">
   <!-- Top Status & Stats Toolbar -->
-  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle bg-surface-subtle px-4 py-2 text-xs">
+  <div
+    class="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-2 text-xs"
+  >
     <!-- Status & Timing -->
     <div class="flex items-center gap-3">
       {#if tab.wsState === "connected"}
-        <div class="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-emerald-400 border border-emerald-500/20">
+        <div
+          class="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-emerald-400 border border-emerald-500/20"
+        >
           <span class="inline-block h-2 w-2 animate-ping rounded-full bg-emerald-400"></span>
           <span class="font-medium">Connected</span>
           <span class="font-mono text-[11px] opacity-75">({connectionDuration})</span>
         </div>
       {:else if tab.wsState === "connecting"}
-        <div class="flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-amber-400 border border-amber-500/20">
+        <div
+          class="flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-amber-400 border border-amber-500/20"
+        >
           <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-amber-400"></span>
           <span class="font-medium">Connecting...</span>
         </div>
       {:else if tab.wsState === "closing"}
-        <div class="flex items-center gap-1.5 rounded-full bg-yellow-500/10 px-2.5 py-1 text-yellow-400 border border-yellow-500/20">
+        <div
+          class="flex items-center gap-1.5 rounded-full bg-yellow-500/10 px-2.5 py-1 text-yellow-400 border border-yellow-500/20"
+        >
           <span class="font-medium">Closing...</span>
         </div>
       {:else}
-        <div class="flex items-center gap-1.5 rounded-full bg-surface-elevated px-2.5 py-1 text-ink-muted border border-border-subtle">
+        <div
+          class="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-ink-muted border border-border"
+        >
           <span class="inline-block h-1.5 w-1.5 rounded-full bg-zinc-500"></span>
           <span class="font-medium">Disconnected</span>
         </div>
@@ -192,116 +200,83 @@
     <!-- Actions -->
     <div class="flex items-center gap-2">
       {#if tab.wsState === "connected"}
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="sm"
           onclick={() => void sendWebSocketPing(tab)}
-          class="flex items-center gap-1 rounded bg-panel-2 border border-line px-2.5 py-1 text-xs text-ink hover:bg-hover transition-colors"
+          class="text-xs"
           title="Send a Ping frame to measure latency"
         >
           <Icon name="zap" size={13} />
           <span>Ping</span>
-        </button>
-        <button
-          type="button"
-          onclick={() => void disconnectWebSocket(tab)}
-          class="flex items-center gap-1 rounded bg-rose-500/10 border border-rose-500/20 px-2.5 py-1 text-xs text-rose-400 hover:bg-rose-500/20 transition-colors"
-        >
+        </Button>
+        <Button variant="destructive" size="sm" onclick={() => void disconnectWebSocket(tab)} class="text-xs">
           <Icon name="x" size={13} />
           <span>Disconnect</span>
-        </button>
+        </Button>
       {:else}
-        <button
-          type="button"
-          onclick={() => void connectWebSocket(tab)}
-          class="flex items-center gap-1 rounded bg-purple-500/15 border border-purple-500/30 px-3 py-1 text-xs font-medium text-purple-300 hover:bg-purple-500/25 transition-colors"
-        >
+        <Button variant="outline" size="sm" onclick={() => void connectWebSocket(tab)} class="text-xs">
           <Icon name="zap" size={13} />
           <span>Connect</span>
-        </button>
+        </Button>
       {/if}
 
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="sm"
         onclick={() => clearWebSocketMessages(tab)}
         disabled={tab.wsMessages.length === 0}
-        class="flex items-center gap-1 rounded bg-panel-2 border border-line px-2 py-1 text-xs text-ink-muted hover:text-ink hover:bg-hover transition-colors disabled:opacity-40"
+        class="text-xs text-ink-muted"
         title="Clear message history"
       >
         <Icon name="trash" size={13} />
-      </button>
+      </Button>
     </div>
   </div>
 
   <!-- Messages Filter Bar -->
-  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-subtle/50 px-4 py-1.5 text-xs">
-    <div class="flex items-center gap-1">
-      <button
-        type="button"
-        onclick={() => (activeFilter = "all")}
-        class="rounded px-2 py-0.5 transition-colors {activeFilter === 'all'
-          ? 'bg-purple-500/20 text-purple-300 font-medium'
-          : 'text-ink-muted hover:text-ink'}"
-      >
-        All ({tab.wsMessages.length})
-      </button>
-      <button
-        type="button"
-        onclick={() => (activeFilter = "in")}
-        class="rounded px-2 py-0.5 transition-colors {activeFilter === 'in'
-          ? 'bg-sky-500/20 text-sky-300 font-medium'
-          : 'text-ink-muted hover:text-ink'}"
-      >
-        Incoming ({stats.recvCount})
-      </button>
-      <button
-        type="button"
-        onclick={() => (activeFilter = "out")}
-        class="rounded px-2 py-0.5 transition-colors {activeFilter === 'out'
-          ? 'bg-emerald-500/20 text-emerald-300 font-medium'
-          : 'text-ink-muted hover:text-ink'}"
-      >
-        Outgoing ({stats.sentCount})
-      </button>
-      <button
-        type="button"
-        onclick={() => (activeFilter = "pingpong")}
-        class="rounded px-2 py-0.5 transition-colors {activeFilter === 'pingpong'
-          ? 'bg-purple-500/20 text-purple-300 font-medium'
-          : 'text-ink-muted hover:text-ink'}"
-      >
-        Ping/Pong
-      </button>
-    </div>
+  <div
+    class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card/50 px-4 py-1.5 text-xs"
+  >
+    <ChoiceGroup
+      label="Message filter"
+      bind:value={activeFilter}
+      options={[
+        { id: "all", label: `All (${tab.wsMessages.length})` },
+        { id: "in", label: `Incoming (${stats.recvCount})` },
+        { id: "out", label: `Outgoing (${stats.sentCount})` },
+        { id: "pingpong", label: "Ping/Pong" },
+      ]}
+    />
 
     <div class="flex items-center gap-3">
       <!-- Search Input -->
       <div class="relative">
-        <input
+        <Input
           type="text"
           bind:value={searchQuery}
           placeholder="Filter payload..."
-          class="h-6 w-36 rounded border border-border-subtle bg-surface-base px-2 text-[11px] text-ink placeholder:text-ink-faint focus:border-purple-500 focus:outline-none"
+          class="h-6 w-36 rounded border border-border bg-background px-2 text-[11px] text-ink placeholder:text-ink-faint focus:border-purple-500 focus:outline-none"
         />
         {#if searchQuery}
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon-xs"
             onclick={() => (searchQuery = "")}
             class="absolute right-1.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
           >
             <Icon name="x" size={11} />
-          </button>
+          </Button>
         {/if}
       </div>
 
       <!-- Auto-scroll Toggle -->
-      <label class="flex items-center gap-1.5 cursor-pointer text-ink-muted hover:text-ink select-none text-[11px]">
-        <input
-          type="checkbox"
-          bind:checked={autoScroll}
-          class="rounded border-border-subtle text-purple-600 focus:ring-0"
-        />
+      <FieldLabel
+        class="flex items-center gap-1.5 cursor-pointer text-ink-muted hover:text-ink select-none text-[11px]"
+      >
+        <Checkbox bind:checked={autoScroll} />
         <span>Auto-scroll</span>
-      </label>
+      </FieldLabel>
     </div>
   </div>
 
@@ -328,28 +303,34 @@
       {#each filteredMessages as msg (msg.id)}
         {@const isExpanded = expandedIds.has(msg.id)}
         {@const hasJson = isJson(msg.data)}
-        <div class="group flex flex-col p-2.5 transition-colors hover:bg-surface-subtle/40">
+        <div class="group flex flex-col p-2.5 transition-colors hover:bg-card/40">
           <!-- Row Header -->
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <!-- Direction Badge -->
               {#if msg.direction === "in"}
-                <span class="inline-flex items-center gap-1 rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-400 border border-sky-500/20">
+                <span
+                  class="inline-flex items-center gap-1 rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-400 border border-sky-500/20"
+                >
                   ↓ IN
                 </span>
               {:else}
-                <span class="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400 border border-emerald-500/20">
+                <span
+                  class="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400 border border-emerald-500/20"
+                >
                   ↑ OUT
                 </span>
               {/if}
 
               <!-- Kind Badge -->
-              <span class="rounded bg-surface-elevated px-1.5 py-0.5 text-[10px] text-ink-muted border border-border-subtle">
+              <span class="rounded bg-muted px-1.5 py-0.5 text-[10px] text-ink-muted border border-border">
                 {msg.kind.toUpperCase()}
               </span>
 
               {#if msg.latencyMs !== undefined}
-                <span class="rounded bg-purple-500/15 px-1.5 py-0.5 text-[10px] text-purple-300 border border-purple-500/30">
+                <span
+                  class="rounded bg-purple-500/15 px-1.5 py-0.5 text-[10px] text-purple-300 border border-purple-500/30"
+                >
                   {msg.latencyMs}ms RTT
                 </span>
               {/if}
@@ -368,10 +349,11 @@
                 {formatTime(msg.timestampMs)}
               </span>
 
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon-xs"
                 onclick={() => void copyMessagePayload(msg)}
-                class="rounded p-1 text-ink-faint hover:text-ink hover:bg-hover opacity-0 group-hover:opacity-100 transition-opacity"
+                class="text-ink-faint opacity-0 group-hover:opacity-100"
                 title="Copy message payload"
               >
                 {#if copiedId === msg.id}
@@ -379,13 +361,14 @@
                 {:else}
                   <Icon name="copy" size={12} />
                 {/if}
-              </button>
+              </Button>
 
               {#if hasJson || msg.data.length > 80}
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
                   onclick={() => toggleExpand(msg.id)}
-                  class="rounded p-1 text-ink-faint hover:text-ink hover:bg-hover"
+                  class="text-ink-faint"
                   title={isExpanded ? "Collapse message" : "Expand message"}
                 >
                   <Icon
@@ -393,7 +376,7 @@
                     size={12}
                     class={isExpanded ? "rotate-180 transition-transform" : "transition-transform"}
                   />
-                </button>
+                </Button>
               {/if}
             </div>
           </div>
@@ -401,9 +384,14 @@
           <!-- Payload Content -->
           <div class="mt-1.5">
             {#if hasJson && isExpanded}
-              <pre class="overflow-x-auto rounded bg-surface-elevated/70 p-2 text-[11px] text-ink leading-relaxed border border-border-subtle"><code>{prettyJson(msg.data)}</code></pre>
+              <pre
+                class="overflow-x-auto rounded bg-muted/70 p-2 text-[11px] text-ink leading-relaxed border border-border"><code
+                  >{prettyJson(msg.data)}</code
+                ></pre>
             {:else}
-              <div class="text-[11px] text-ink break-all {isExpanded ? 'whitespace-pre-wrap' : 'line-clamp-2'}">
+              <div
+                class="text-[11px] text-ink break-all {isExpanded ? 'whitespace-pre-wrap' : 'line-clamp-2'}"
+              >
                 {msg.data}
               </div>
             {/if}
@@ -414,48 +402,24 @@
   </div>
 
   <!-- Bottom Message Composer -->
-  <div class="border-t border-border-subtle bg-surface-subtle p-3">
+  <div class="border-t border-border bg-card p-3">
     <!-- Composer Mode Tabs & Helpers -->
     <div class="mb-2 flex items-center justify-between text-xs">
-      <div class="flex rounded border border-border-subtle bg-surface-base p-0.5 text-[11px]">
-        <button
-          type="button"
-          onclick={() => (composerMode = "json")}
-          class="rounded px-2.5 py-0.5 transition-colors {composerMode === 'json'
-            ? 'bg-purple-500/20 text-purple-300 font-medium'
-            : 'text-ink-muted hover:text-ink'}"
-        >
-          JSON
-        </button>
-        <button
-          type="button"
-          onclick={() => (composerMode = "text")}
-          class="rounded px-2.5 py-0.5 transition-colors {composerMode === 'text'
-            ? 'bg-purple-500/20 text-purple-300 font-medium'
-            : 'text-ink-muted hover:text-ink'}"
-        >
-          Plain Text
-        </button>
-        <button
-          type="button"
-          onclick={() => (composerMode = "binary")}
-          class="rounded px-2.5 py-0.5 transition-colors {composerMode === 'binary'
-            ? 'bg-purple-500/20 text-purple-300 font-medium'
-            : 'text-ink-muted hover:text-ink'}"
-        >
-          Binary (Base64)
-        </button>
-      </div>
+      <ChoiceGroup
+        label="Message format"
+        bind:value={composerMode}
+        options={[
+          { id: "json", label: "JSON" },
+          { id: "text", label: "Plain Text" },
+          { id: "binary", label: "Binary (Base64)" },
+        ]}
+      />
 
       <div class="flex items-center gap-2">
         {#if composerMode === "json"}
-          <button
-            type="button"
-            onclick={handleFormatJson}
-            class="text-[11px] text-ink-muted hover:text-ink hover:underline"
-          >
+          <Button variant="link" size="sm" onclick={handleFormatJson} class="text-ink-muted h-auto p-0">
             Format JSON
-          </button>
+          </Button>
         {/if}
         <span class="text-[10px] text-ink-faint">Ctrl+Enter to send</span>
       </div>
@@ -463,7 +427,7 @@
 
     <!-- Message Textarea -->
     <div class="relative">
-      <textarea
+      <TextArea
         bind:value={messageDraft}
         onkeydown={handleKeydown}
         placeholder={composerMode === "json"
@@ -472,8 +436,8 @@
             ? "Enter Base64-encoded binary payload..."
             : "Enter text message..."}
         rows={3}
-        class="w-full resize-y rounded border border-border-subtle bg-surface-base p-2.5 font-mono text-xs text-ink placeholder:text-ink-faint focus:border-purple-500 focus:outline-none"
-      ></textarea>
+        class="w-full resize-y rounded border border-border bg-background p-2.5 font-mono text-xs text-ink placeholder:text-ink-faint focus:border-purple-500 focus:outline-none"
+      ></TextArea>
     </div>
 
     <!-- Send Button Bar -->
@@ -486,15 +450,16 @@
         {/if}
       </div>
 
-      <button
-        type="button"
+      <Button
+        variant="default"
+        size="sm"
         onclick={handleSend}
         disabled={tab.wsState !== "connected" || !messageDraft.trim()}
         class="flex items-center gap-1.5 rounded bg-purple-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-purple-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
       >
         <Icon name="send" size={13} />
         <span>Send</span>
-      </button>
+      </Button>
     </div>
   </div>
 </div>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ChoiceGroup } from "#lib/components/ui/controls";
+  import { Button } from "#lib/components/ui/button";
   import Icon from "#lib/components/ui/Icon.svelte";
   import { toast } from "#lib/components/ui/toasts.svelte";
   import { humanBytes, humanMs } from "#lib/utils/format";
@@ -33,7 +35,9 @@
     const content =
       viewMode === "llm"
         ? tab.streamText
-        : events.map((e) => JSON.stringify({ id: e.id, event: e.eventType, data: e.data, deltaMs: e.deltaMs })).join("\n");
+        : events
+            .map((e) => JSON.stringify({ id: e.id, event: e.eventType, data: e.data, deltaMs: e.deltaMs }))
+            .join("\n");
 
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -54,20 +58,28 @@
     </p>
   {/if}
   <!-- Top Stream Status & Metrics Toolbar -->
-  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle bg-surface-subtle px-4 py-2 text-xs">
+  <div
+    class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle bg-surface-subtle px-4 py-2 text-xs"
+  >
     <!-- Status & Live Metrics -->
     <div class="flex items-center gap-3">
       {#if isStreaming}
-        <div class="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-emerald-400 border border-emerald-500/20">
+        <div
+          class="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-emerald-400 border border-emerald-500/20"
+        >
           <span class="inline-block h-2 w-2 animate-ping rounded-full bg-emerald-400"></span>
           <span class="font-medium">Streaming</span>
         </div>
       {:else if wasCancelled}
-        <div class="flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-1 text-rose-400 border border-rose-500/20">
+        <div
+          class="flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-1 text-rose-400 border border-rose-500/20"
+        >
           <span class="font-medium">Aborted</span>
         </div>
       {:else}
-        <div class="flex items-center gap-1.5 rounded-full bg-surface-elevated px-2.5 py-1 text-ink-muted border border-border-subtle">
+        <div
+          class="flex items-center gap-1.5 rounded-full bg-surface-elevated px-2.5 py-1 text-ink-muted border border-border-subtle"
+        >
           <span class="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
           <span class="font-medium">Completed</span>
         </div>
@@ -96,57 +108,43 @@
     <!-- Mode Selector & Controls -->
     <div class="flex items-center gap-2">
       <!-- Mode Toggle Buttons -->
-      <div class="flex rounded border border-border-subtle bg-surface-base p-0.5 text-xs">
-        <button
-          type="button"
-          onclick={() => (viewMode = "llm")}
-          class="flex items-center gap-1 rounded px-2.5 py-0.5 transition-colors {viewMode === 'llm'
-            ? 'bg-accent/15 text-accent font-medium'
-            : 'text-ink-muted hover:text-ink'}"
-        >
-          <span>✦ LLM View</span>
-        </button>
-        <button
-          type="button"
-          onclick={() => (viewMode = "events")}
-          class="flex items-center gap-1 rounded px-2.5 py-0.5 transition-colors {viewMode === 'events'
-            ? 'bg-accent/15 text-accent font-medium'
-            : 'text-ink-muted hover:text-ink'}"
-        >
-          <span>≡ Events ({events.length})</span>
-        </button>
-      </div>
+      <ChoiceGroup
+        label="Stream view"
+        bind:value={viewMode}
+        options={[
+          { id: "llm", label: "LLM View" },
+          { id: "events", label: `Events (${events.length})` },
+        ]}
+      />
 
       <!-- Quick Actions -->
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="sm"
         onclick={copyAllStream}
         title="Copy stream content"
-        class="flex items-center gap-1 rounded border border-border-subtle bg-surface-base px-2.5 py-1 text-ink-muted hover:border-accent hover:text-ink transition-colors"
+        class="text-ink-muted"
       >
         <Icon name={copiedAll ? "check" : "copy"} size={13} class={copiedAll ? "text-emerald-400" : ""} />
         <span>{copiedAll ? "Copied" : "Copy"}</span>
-      </button>
+      </Button>
 
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="sm"
         onclick={exportStream}
         title="Export stream as file"
-        class="flex items-center gap-1 rounded border border-border-subtle bg-surface-base px-2.5 py-1 text-ink-muted hover:border-accent hover:text-ink transition-colors"
+        class="text-ink-muted"
       >
         <Icon name="download" size={13} />
         <span>Export</span>
-      </button>
+      </Button>
 
       {#if isStreaming}
-        <button
-          type="button"
-          onclick={cancel}
-          class="flex items-center gap-1 rounded border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-rose-400 hover:bg-rose-500/20 transition-colors"
-        >
+        <Button variant="destructive" size="sm" onclick={cancel}>
           <span class="inline-block h-2 w-2 rounded-xs bg-rose-400"></span>
           <span>Abort</span>
-        </button>
+        </Button>
       {/if}
     </div>
   </div>

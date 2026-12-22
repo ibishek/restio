@@ -322,7 +322,7 @@ When authoring requests with environment variables (`{{base_url}}`, `{{token}}`,
 
 ### Universal Modal Focus Trapping & Accessibility
 
-All 11 modal dialogs (Command Palette, Environment Editor, Collection Runner, OpenAPI / Postman dialogs, Code Export, Shortcuts, Workspaces, and Share) implement accessible keyboard management via `use:focusTrap`:
+The shared Bits UI dialog manages keyboard focus across RestIO.
 
 - **Strict Focus Containment**: `Tab` and `Shift+Tab` cycle strictly through focusable elements within the active dialog, wrapping seamlessly without escaping to background surfaces.
 - **Border-Hugging Focus Affordance**: Buttons, filter chips, and interactive elements feature crisp, inset focus outlines (`outline: 1.5px solid var(--color-brand); outline-offset: -1px`) that prevent clipping inside scroll containers.

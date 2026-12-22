@@ -1,28 +1,25 @@
 <script lang="ts">
   import { scriptTrust } from "./stores/scriptTrust.svelte";
 
-  function show(node: HTMLDialogElement) {
+  import { Button } from "#lib/components/ui/button";
+  import { Modal, DialogTitle, DialogDescription } from "#lib/components/ui/controls";
+
+  // Cancel the pending run if the review is destroyed without a decision.
+  $effect(() => {
     const review = scriptTrust.review;
-    node.showModal();
-    return { destroy: () => review?.finish(false) };
-  }
+    return () => review?.finish(false);
+  });
 </script>
 
 {#if scriptTrust.review}
   {@const review = scriptTrust.review}
-  <dialog
-    use:show
-    aria-labelledby="script-review-title"
-    aria-describedby="script-warning"
-    oncancel={() => review.finish(false)}
-    class="m-auto w-[min(42rem,92vw)] rounded-xl border border-line bg-panel p-5 text-ink shadow-2xl backdrop:bg-black/60"
-  >
-    <h2 id="script-review-title" class="font-semibold">Review scripts before sending</h2>
-    <p id="script-warning" class="my-3 text-sm">
+  <Modal onclose={() => review.finish(false)} layer="z-overlay" class="max-w-2xl max-h-[92vh] overflow-y-auto p-5 text-ink">
+    <DialogTitle class="font-semibold">Review scripts before sending</DialogTitle>
+    <DialogDescription class="my-3 text-sm">
       Scripts can read and change environment variables, redirect requests, and read responses.
       Only run code you trust. Approval applies to this run
       {#if review.iterations > 1}({review.iterations} iterations){/if} only.
-    </p>
+    </DialogDescription>
     <div class="max-h-[50vh] overflow-auto rounded border border-line p-3">
       {#each review.scripts as script}
         <h3 class="text-sm font-semibold">{script.phase}</h3>
@@ -31,8 +28,8 @@
       {/each}
     </div>
     <div class="mt-4 flex justify-end gap-3 text-sm">
-      <button class="rounded border border-line px-3 py-2" onclick={() => review.finish(false)}>Cancel</button>
-      <button class="rounded bg-accent px-3 py-2 font-medium text-white" onclick={() => review.finish(true)}>Run scripts and send</button>
+      <Button variant="outline" onclick={() => review.finish(false)}>Cancel</Button>
+      <Button onclick={() => review.finish(true)}>Run scripts and send</Button>
     </div>
-  </dialog>
+  </Modal>
 {/if}

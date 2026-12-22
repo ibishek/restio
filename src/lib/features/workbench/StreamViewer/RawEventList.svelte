@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Collapsible, Input } from "#lib/components/ui/controls";
+  import { Button } from "#lib/components/ui/button";
   import Icon from "#lib/components/ui/Icon.svelte";
   import type { SseEvent } from "#lib/types";
   import { formatJsonPreview, highlightJson } from "#lib/utils/highlight";
@@ -19,10 +21,6 @@
         (e.eventId && e.eventId.toLowerCase().includes(q)),
     );
   });
-
-  function toggleRow(id: number) {
-    expandedRows[id] = !expandedRows[id];
-  }
 
   function toggleAll() {
     const allExpanded = events.every((e) => expandedRows[e.id]);
@@ -46,9 +44,11 @@
 
 <div class="flex h-full flex-col overflow-hidden bg-surface-base font-sans text-xs">
   <!-- Search & Filter bar -->
-  <div class="flex items-center justify-between gap-3 border-b border-border-subtle bg-surface-subtle/50 px-4 py-2">
+  <div
+    class="flex items-center justify-between gap-3 border-b border-border-subtle bg-surface-subtle/50 px-4 py-2"
+  >
     <div class="relative flex-1 max-w-sm">
-      <input
+      <Input
         type="text"
         bind:value={searchQuery}
         placeholder="Filter events (data, type, ID)..."
@@ -58,26 +58,28 @@
         <Icon name="search" size={13} />
       </div>
       {#if searchQuery}
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
           onclick={() => (searchQuery = "")}
           class="absolute right-2 top-1.5 text-ink-faint hover:text-ink"
         >
           <Icon name="x" size={13} />
-        </button>
+        </Button>
       {/if}
     </div>
 
     <div class="flex items-center gap-2 text-ink-muted">
       <span>{filteredEvents.length} / {events.length} events</span>
       <span>·</span>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="compact"
         onclick={toggleAll}
         class="rounded px-2 py-1 text-ink-muted hover:bg-surface-elevated hover:text-ink transition-colors"
       >
         Expand / Collapse all
-      </button>
+      </Button>
     </div>
   </div>
 
@@ -94,83 +96,81 @@
     {:else}
       {#each filteredEvents as event (event.id)}
         {@const isExpanded = expandedRows[event.id] ?? false}
-        <div class="hover:bg-surface-elevated/30 transition-colors">
-          <!-- Event Header Row -->
-          <div
-            role="button"
-            tabindex="0"
-            onclick={() => toggleRow(event.id)}
-            onkeydown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                toggleRow(event.id);
-              }
-            }}
-            class="flex items-center gap-3 px-4 py-2 cursor-pointer select-none"
-          >
-            <div class="text-ink-faint">
-              <Icon name={isExpanded ? "chevron-down" : "chevron-right"} size={13} />
-            </div>
-
-            <!-- Event Index -->
-            <span class="w-8 font-mono text-[11px] text-ink-muted">#{event.id}</span>
-
-            <!-- Latency / Delta -->
-            <span class="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
-              +{event.deltaMs}ms
-            </span>
-
-            <!-- Event Type Badge -->
-            <span
-              class="rounded px-1.5 py-0.5 font-mono text-[10px] font-medium {event.eventType === 'message'
-                ? 'bg-sky-500/10 text-sky-400 border border-sky-500/20'
-                : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'}"
+        <Collapsible.Root
+          open={isExpanded}
+          onOpenChange={(open) => (expandedRows[event.id] = open)}
+          class="hover:bg-surface-elevated/30 transition-colors"
+        >
+          <div class="flex items-center pr-4">
+            <Collapsible.Trigger
+              class="flex min-w-0 flex-1 items-center gap-3 px-4 py-2 text-left select-none"
             >
-              {event.eventType}
-            </span>
-
-            {#if event.eventId}
-              <span class="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-faint">
-                id: {event.eventId}
+              <span class="text-ink-faint">
+                <Icon name={isExpanded ? "chevron-down" : "chevron-right"} size={13} />
               </span>
-            {/if}
 
-            <!-- One-line data preview if collapsed -->
-            <div class="flex-1 truncate font-mono text-[11px] text-ink-muted/80">
-              {event.data}
-            </div>
+              <!-- Event Index -->
+              <span class="w-8 font-mono text-[11px] text-ink-muted">#{event.id}</span>
 
+              <!-- Latency / Delta -->
+              <span class="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                +{event.deltaMs}ms
+              </span>
+
+              <!-- Event Type Badge -->
+              <span
+                class="rounded px-1.5 py-0.5 font-mono text-[10px] font-medium {event.eventType === 'message'
+                  ? 'bg-sky-500/10 text-sky-400 border border-sky-500/20'
+                  : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'}"
+              >
+                {event.eventType}
+              </span>
+
+              {#if event.eventId}
+                <span class="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-faint">
+                  id: {event.eventId}
+                </span>
+              {/if}
+
+              <!-- One-line data preview if collapsed -->
+              <span class="flex-1 truncate font-mono text-[11px] text-ink-muted/80">
+                {event.data}
+              </span>
+            </Collapsible.Trigger>
             <!-- Action buttons -->
-            <div class="flex items-center gap-1.5" onclick={(e) => e.stopPropagation()} role="presentation">
-              <button
-                type="button"
+            <div class="flex items-center gap-1.5">
+              <Button
+                variant="ghost"
+                size="icon-xs"
                 onclick={() => copyEventData(event)}
                 title="Copy event payload"
-                class="rounded p-1 text-ink-faint hover:bg-surface-elevated hover:text-ink transition-colors"
+                class="text-ink-faint"
               >
                 <Icon
                   name={copiedId === event.id ? "check" : "copy"}
                   size={12}
                   class={copiedId === event.id ? "text-emerald-400" : ""}
                 />
-              </button>
+              </Button>
             </div>
           </div>
 
           <!-- Expanded Payload Details -->
-          {#if isExpanded}
+          <Collapsible.Content>
             {@const formatted = formatJsonPreview(event.data)}
             <div class="border-t border-border-subtle/40 bg-surface-base px-6 py-3 font-mono text-xs">
               {#if formatted}
-                <pre class="overflow-x-auto whitespace-pre-wrap leading-relaxed"><code>{@html highlightJson(formatted)}</code></pre>
+                <pre class="overflow-x-auto whitespace-pre-wrap leading-relaxed"><code
+                    >{@html highlightJson(formatted)}</code
+                  ></pre>
               {:else}
                 <div class="overflow-x-auto whitespace-pre-wrap leading-relaxed text-ink">
                   {event.data}
                 </div>
               {/if}
             </div>
-          {/if}
-        </div>
+          </Collapsible.Content>
+        </Collapsible.Root>
       {/each}
     {/if}
   </div>
