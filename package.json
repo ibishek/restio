@@ -41,7 +41,7 @@
     "@lucide/svelte": "^1.76.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/api": "^2.12.5",
-    "@tauri-apps/plugin-dialog": "^2.8.4",
+    "@tauri-apps/plugin-dialog": "~2.9.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "tailwindcss": "^4.3.5",
     "yaml": "^2.9.1"
