@@ -26,14 +26,14 @@ export interface PostmanEnvironment {
 }
 
 /** Convert one of our environments to a Postman v2.1 environment. Drops empty
- *  rows (the trailing blank the editor keeps for input). */
+ *  rows and exports variable names only. Even innocuous keys may hold secrets. */
 export function toPostmanEnvironment(env: Environment): PostmanEnvironment {
   return {
     id: uid(),
     name: env.name,
     values: env.variables
       .filter((v) => v.key)
-      .map((v) => ({ key: v.key, value: v.value, type: "default", enabled: v.enabled })),
+      .map((v) => ({ key: v.key, value: "", type: "default", enabled: v.enabled })),
     _postman_variable_scope: "environment",
     _postman_exported_using: "RestIO",
   };

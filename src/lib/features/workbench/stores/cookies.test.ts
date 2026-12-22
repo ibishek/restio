@@ -30,6 +30,7 @@ describe("Cookie Jar and Session Persistence Store", () => {
       path: "/v1",
       name: "session_token",
       value: "secret_xyz",
+      hostOnly: true,
       httpOnly: true,
       secure: true,
       sameSite: "Strict",

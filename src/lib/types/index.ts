@@ -136,6 +136,7 @@ export interface Cookie {
   path: string;
   name: string;
   value: string;
+  hostOnly: boolean;
   httpOnly: boolean;
   secure: boolean;
   sameSite: string;
@@ -146,6 +147,7 @@ export interface Cookie {
 
 /** A raw streaming chunk emitted by the Rust engine over IPC. */
 export interface StreamChunk {
+  truncated?: boolean;
   index: number;
   text: string;
   elapsedMs: number;
@@ -392,7 +394,7 @@ export interface HistoryEntry {
   id: string;
   /** Epoch milliseconds when the request completed. */
   at: number;
-  /** The request as composed in the editor at send time. */
+  /** The composed request with credentials masked and scripts and local paths removed. */
   request: HttpRequest;
   /** Response status, or `null` when the send errored before a response. */
   status: number | null;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useSafeExport } from "./stores/safeExport.svelte";
   import { ChoiceGroup, CopyButton, DialogTitle, Input, Modal, TextArea } from "#lib/components/ui/controls";
   import { Button } from "#lib/components/ui/button";
   import Icon from "#lib/components/ui/Icon.svelte";
@@ -19,7 +20,8 @@
   let isDraggingOver = $state(false);
   let fileInput: HTMLInputElement | null = $state(null);
 
-  const exportText = $derived(collection ? toOpenApi(collection, exportFormat) : "");
+  const preview = useSafeExport(() => open && mode === "export" ? collection : null);
+  const exportText = $derived(preview.data ? toOpenApi(preview.data, exportFormat) : "");
 
   const specInfo = $derived(mode === "import" && importText.trim() ? inspectSpec(importText) : null);
 
@@ -133,7 +135,7 @@
 
         <CopyButton text={exportText} message="Copied specification to clipboard" />
 
-        <Button variant="outline" size="sm" onclick={downloadFile} class="text-xs" title="Download file">
+        <Button variant="outline" size="sm" disabled={!preview.data} onclick={downloadFile} class="text-xs" title="Download file">
           <Icon name="download" size={13} />
           Download
         </Button>
@@ -145,6 +147,11 @@
     </div>
 
     {#if mode === "export"}
+      <p class="px-4 py-2 text-xs text-ink-muted" role="status">
+        {preview.error || (preview.data
+          ? "Known credential fields are masked. Scripts and file paths are omitted. Review the preview for other sensitive data."
+          : "Preparing preview…")}
+      </p>
       <div class="min-h-0 flex-1 overflow-auto bg-canvas/40">
         <pre class="p-4 font-mono text-13 leading-relaxed whitespace-pre text-ink"><code>{exportText}</code
           ></pre>

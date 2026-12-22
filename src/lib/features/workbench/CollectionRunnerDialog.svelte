@@ -2,6 +2,7 @@
   import { Checkbox, ChoiceGroup, FieldLabel, Input, Modal, Select } from "#lib/components/ui/controls";
   import { Button } from "#lib/components/ui/button";
   import Icon from "#lib/components/ui/Icon.svelte";
+  import { scriptTrust } from "./stores/scriptTrust.svelte";
   import { humanMs } from "#lib/utils/format";
   import {
     runnerState,
@@ -46,7 +47,7 @@
 {#if runnerState.open}
   <Modal
     onclose={closeRunner}
-    dismissible={!runnerState.running}
+    dismissible={!runnerState.running && !scriptTrust.review}
     label="Collection Runner"
     class="flex max-h-[92vh] max-w-4xl flex-col"
   >
@@ -141,6 +142,7 @@
                 type="number"
                 min="0"
                 step="50"
+                max="60000"
                 placeholder="0"
                 bind:value={runnerState.config.delayMs}
                 variant="field"

@@ -64,6 +64,7 @@
       <FieldLabel class="block">
         <span class="mb-1 block text-11 font-medium tracking-wide text-ink-faint uppercase">Token</span>
         <VarInput
+          secret
           bind:value={auth.bearer.token}
           {onchange}
           placeholder="Token or {'{{'}token{'}}'}"
@@ -78,7 +79,7 @@
         </FieldLabel>
         <FieldLabel class="block">
           <span class="mb-1 block text-11 font-medium tracking-wide text-ink-faint uppercase">Password</span>
-          <VarInput bind:value={auth.basic.password} {onchange} placeholder="Password" class={fieldCls} />
+          <VarInput secret bind:value={auth.basic.password} {onchange} placeholder="Password" class={fieldCls} />
         </FieldLabel>
       </div>
     {:else if auth.type === "apikey"}
@@ -90,6 +91,7 @@
         <FieldLabel class="block">
           <span class="mb-1 block text-11 font-medium tracking-wide text-ink-faint uppercase">Value</span>
           <VarInput
+            secret
             bind:value={auth.apiKey.value}
             {onchange}
             placeholder="Value or {'{{'}api_key{'}}'}"
@@ -113,8 +115,8 @@
     <p class="flex items-start gap-1.5 text-11 leading-relaxed text-ink-faint">
       <Icon name="globe" size={12} class="mt-0.5 shrink-0" />
       <span>
-        Values support <span class="font-mono">{"{{vars}}"}</span> from the active environment and are applied at
-        send time. Reference secrets as variables — this config is saved with the collection and shared.
+        Values support <span class="font-mono">{"{{vars}}"}</span> from the active environment and are
+        applied at send time. Literal credentials are saved in plain text in your local collection and block Git sharing.
       </span>
     </p>
   {/if}

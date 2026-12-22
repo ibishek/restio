@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { scriptTrust } from "./stores/scriptTrust.svelte";
   import { gridInputClass } from "#lib/components/ui/fields";
   import {
     Checkbox,
@@ -431,6 +432,7 @@ rio.setEnv("fakePhone", faker.phone.number());
   });
 
   function onWindowKey(e: KeyboardEvent) {
+    if (scriptTrust.review) return;
     if (e.key === "Escape") methodOpen = false;
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
       e.preventDefault();
@@ -941,13 +943,13 @@ rio.setEnv("fakePhone", faker.phone.number());
               Request timeout (milliseconds)
             </FieldLabel>
             <p class="text-xs text-ink-faint">
-              Maximum time to wait before timing out (default is 30,000 ms / 30 seconds). Leave empty for
-              default.
+              Enter 100 to 600,000 ms. Leave empty for the 30-second default.
             </p>
             <Input
               id="req-timeout"
               type="number"
               min="100"
+              max="600000"
               step="100"
               placeholder="30000"
               bind:value={tab.request.timeoutMs}

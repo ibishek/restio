@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useSafeExport } from "./stores/safeExport.svelte";
   import { CopyButton, DialogTitle, Input, Modal, TextArea } from "#lib/components/ui/controls";
   import { Button } from "#lib/components/ui/button";
   import Icon from "#lib/components/ui/Icon.svelte";
@@ -16,7 +17,8 @@
   let error = $state("");
   let fileInput: HTMLInputElement | null = $state(null);
 
-  const exportJson = $derived(collection ? JSON.stringify(toPostman(collection), null, 2) : "");
+  const preview = useSafeExport(() => open && mode === "export" ? collection : null);
+  const exportJson = $derived(preview.data ? JSON.stringify(toPostman(preview.data), null, 2) : "");
 
   function close() {
     open = false;
@@ -59,6 +61,11 @@
     </div>
 
     {#if mode === "export"}
+      <p class="px-4 py-2 text-xs text-ink-muted" role="status">
+        {preview.error || (preview.data
+          ? "Known credential fields are masked. Scripts and file paths are omitted. Review the preview for other sensitive data."
+          : "Preparing preview…")}
+      </p>
       <div class="min-h-0 flex-1 overflow-auto bg-canvas/40">
         <pre class="p-4 font-mono text-13 leading-relaxed whitespace-pre text-ink"><code>{exportJson}</code
           ></pre>

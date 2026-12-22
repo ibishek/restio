@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useSafeExport } from "./stores/safeExport.svelte";
   import { Checkbox, CopyButton, DialogTitle, FieldLabel, Input, Modal } from "#lib/components/ui/controls";
   import { Button } from "#lib/components/ui/button";
   import Icon from "#lib/components/ui/Icon.svelte";
@@ -11,7 +12,7 @@
   const tab = $derived(activeTab()!); // mounted within RequestPanel — a tab is always open
 
   let target = $state<CodeTarget>("curl");
-  let resolveVars = $state(true);
+  let resolveVars = $state(false);
   let query = $state("");
   let searchInput: HTMLInputElement | null = $state(null);
 
@@ -42,18 +43,24 @@
     return t ? `${t.lang} · ${t.label}` : "";
   });
 
-  // Generated snippet for the current request + target. Resolves {{vars}} against
-  // the active environment unless the user opts out (raw template).
-  const snippet = $derived.by(() => {
+  function composedRequest() {
     const req = $state.snapshot(tab.request);
-    req.url = composePath(req.url); // apply collection base URL + folder prefixes
-    req.auth = effectiveAuth(tab.requestLocation, req.auth); // resolve inherited auth
-    return generateCode(target, resolveVars ? resolveRequest(req, activeEnvironment()) : req);
+    req.url = composePath(req.url);
+    req.auth = effectiveAuth(tab.requestLocation, req.auth);
+    return req;
+  }
+
+  const preview = useSafeExport(() => open && !resolveVars ? composedRequest() : null);
+  const snippet = $derived.by(() => {
+    if (!open) return "";
+    const req = resolveVars ? resolveRequest(composedRequest(), activeEnvironment()) : preview.data;
+    return req ? generateCode(target, req) : "";
   });
 
   const hasEnv = $derived(activeEnvironment() !== null);
 
   function close() {
+    resolveVars = false;
     open = false;
     query = "";
   }
@@ -130,7 +137,7 @@
 
       <!-- Snippet -->
       <div class="min-h-0 flex-1 overflow-auto bg-canvas/40">
-        <pre class="p-4 font-mono text-13 leading-relaxed whitespace-pre text-ink"><code>{snippet}</code
+        <pre class="p-4 font-mono text-13 leading-relaxed whitespace-pre text-ink"><code>{snippet || preview.error || "Preparing preview…"}</code
           ></pre>
       </div>
     </div>
@@ -139,7 +146,7 @@
     <div class="flex h-11 shrink-0 items-center gap-2 border-t border-line px-3 text-xs">
       <FieldLabel class="flex items-center gap-2 text-ink-muted">
         <Checkbox bind:checked={resolveVars} />
-        Resolve environment variables
+        Include credentials and resolve environment variables
       </FieldLabel>
       {#if resolveVars && hasEnv}
         <span class="ml-auto flex items-center gap-1 text-ink-faint">

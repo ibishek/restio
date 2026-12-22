@@ -7,6 +7,7 @@ import { wb } from "./workbench.svelte";
 
 /** Keep the send log bounded — the newest entries matter most. */
 export const HISTORY_LIMIT = 200;
+let generation = 0;
 
 /** Record a completed send (newest first). Not called for cancelled requests. */
 export function recordHistory(req: HttpRequest, res: HttpResponse | null): void {
@@ -20,11 +21,17 @@ export function recordHistory(req: HttpRequest, res: HttpResponse | null): void 
     sizeBytes: res?.sizeBytes ?? 0,
     ok: res !== null,
   };
-  wb.history.unshift(entry);
-  if (wb.history.length > HISTORY_LIMIT) wb.history.length = HISTORY_LIMIT;
-  void appendHistoryEntry($state.snapshot(entry)).catch(() => {
-    // Ignore outside Tauri.
-  });
+  const captured = generation;
+  void appendHistoryEntry($state.snapshot(entry))
+    .then((safe) => {
+      if (captured !== generation) return;
+      wb.history.unshift(safe);
+      wb.history.sort((a, b) => b.at - a.at);
+      if (wb.history.length > HISTORY_LIMIT) wb.history.length = HISTORY_LIMIT;
+    })
+    .catch(() => {
+      // Never fall back to showing the unredacted request.
+    });
 }
 
 /** Remove a single history entry. */
@@ -40,6 +47,7 @@ export function removeHistoryEntry(id: string): void {
 
 /** Clear the entire send log. */
 export function clearHistory(): void {
+  generation++;
   wb.history = [];
   void clearHistoryStore().catch(() => {
     // Ignore outside Tauri.

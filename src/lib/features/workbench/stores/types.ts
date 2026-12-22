@@ -54,6 +54,7 @@ export interface Tab {
   activeExampleId: string | null;
   /** Server-Sent Events or streamed event history. */
   streamEvents: SseEvent[];
+  streamTruncated: boolean;
   /** Accumulated LLM or raw stream text. */
   streamText: string;
   /** Live streaming in-progress indicator. */
@@ -257,6 +258,7 @@ export function makeTab(request: HttpRequest, location: RequestLocation | null):
     scriptLogs: [],
     activeExampleId: null,
     streamEvents: [],
+    streamTruncated: false,
     streamText: "",
     isStreaming: false,
     streamMetrics: defaultStreamMetrics(),

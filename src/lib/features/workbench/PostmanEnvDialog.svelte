@@ -72,7 +72,7 @@
       </div>
       <div class="flex h-11 shrink-0 items-center gap-1.5 border-t border-line px-3 text-11 text-ink-faint">
         <Icon name="git-branch" size={12} />
-        Postman Environment v2.1. Values are exported as-is — review before sharing secrets.
+        Variable names and enabled flags are included. Values are blank to protect credentials.
       </div>
     {:else}
       <div class="flex min-h-0 flex-1 flex-col gap-2 p-3">

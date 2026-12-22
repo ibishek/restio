@@ -3,6 +3,7 @@ import { Dialog, Label, Tabs, DropdownMenu, ContextMenu, Command } from "bits-ui
 export const FieldLabel = Label.Root;
 export { default as TextArea } from "./TextArea.svelte";
 export const DialogTitle = Dialog.Title;
+export const DialogDescription = Dialog.Description;
 export { Tabs, ContextMenu, Command };
 export { default as Modal } from "./Modal.svelte";
 export { default as Input } from "./Input.svelte";

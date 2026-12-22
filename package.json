@@ -1,6 +1,6 @@
 {
   "name": "restio",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "",
   "license": "MIT",
   "type": "module",
@@ -29,6 +29,8 @@
     "lint:all": "pnpm lint && pnpm lint:rust",
     "verify": "pnpm format:check && pnpm lint && pnpm fmt:rust:check && pnpm check && pnpm test",
     "verify:all": "pnpm verify && pnpm lint:rust && pnpm test:rust",
+    "audit:js": "pnpm audit --audit-level high",
+    "audit:rust": "cargo audit --file src-tauri/Cargo.lock",
     "version:check": "node scripts/sync-version.mjs --check",
     "version:set": "node scripts/sync-version.mjs",
     "prepare": "svelte-kit sync",
@@ -38,11 +40,13 @@
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",
+    "@jitl/quickjs-singlefile-cjs-release-sync": "^0.32.0",
     "@lucide/svelte": "^1.76.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/api": "^2.12.5",
     "@tauri-apps/plugin-dialog": "~2.9.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
+    "quickjs-emscripten-core": "^0.32.0",
     "tailwindcss": "^4.3.5",
     "yaml": "^2.9.1"
   },
@@ -54,6 +58,7 @@
     "@tauri-apps/cli": "^2.12.6",
     "bits-ui": "^2.20.0",
     "cn": "^0.5.0",
+    "esbuild": "^0.28.2",
     "oxfmt": "^0.79.0",
     "oxlint": "^1.94.0",
     "svelte": "^5.58.0",

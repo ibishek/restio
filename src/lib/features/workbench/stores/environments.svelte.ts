@@ -156,11 +156,12 @@ export function saveEnvironmentVars(): void {
 }
 
 /** Apply a batch of environment variable updates to the active environment (or create one). */
-export function applyEnvUpdates(updates: Record<string, string>): void {
+export function applyEnvUpdates(updates: Record<string, string>, targetId?: string | null): void {
   const keys = Object.keys(updates);
   if (keys.length === 0) return;
 
-  let env = activeEnvironment();
+  let env = targetId ? wb.environments.find((e) => e.id === targetId) : activeEnvironment();
+  if (targetId && !env) return;
   if (!env) {
     const newId = createEnvironment("Environment");
     env = wb.environments.find((e) => e.id === newId) ?? null;

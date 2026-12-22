@@ -57,6 +57,7 @@ impl Db {
         init_schema(&conn)?;
         let db = Db(Mutex::new(conn));
         db.migrate_from_json(app)?;
+        db.redact_existing_history()?;
         db.ensure_default_collections_path(app)?;
         db.ensure_default_workspace(app)?;
         Ok(db)
@@ -195,6 +196,35 @@ impl Db {
 
     // ── history (tabular) ────────────────────────────────────────────────────
 
+    // Update only changed rows. Keep row IDs and ordering intact on upgrade.
+    fn redact_existing_history(&self) -> Result<(), AppError> {
+        let mut conn = self.0.lock().unwrap();
+        let tx = conn.transaction().map_err(storage)?;
+        {
+            let mut query = tx
+                .prepare("SELECT id, data FROM history")
+                .map_err(storage)?;
+            let rows = query
+                .query_map([], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                })
+                .map_err(storage)?;
+            for row in rows {
+                let (id, raw) = row.map_err(storage)?;
+                let entry: Value = serde_json::from_str(&raw).map_err(storage)?;
+                let safe = crate::credentials::history(&entry);
+                if entry != safe {
+                    tx.execute(
+                        "UPDATE history SET data = ?1 WHERE id = ?2",
+                        params![safe.to_string(), id],
+                    )
+                    .map_err(storage)?;
+                }
+            }
+        }
+        tx.commit().map_err(storage)
+    }
+
     /// Load the send log as a JSON array, newest first.
     pub fn load_history(&self) -> Result<Value, AppError> {
         let conn = self.0.lock().unwrap();
@@ -225,7 +255,7 @@ impl Db {
         for entry in entries {
             let id = entry.get("id").and_then(Value::as_str).unwrap_or_default();
             let at = entry.get("at").and_then(Value::as_i64).unwrap_or(0);
-            let data = serde_json::to_string(entry).map_err(storage)?;
+            let data = crate::credentials::history(entry).to_string();
             tx.execute(
                 "INSERT INTO history(id, at, data) VALUES(?1, ?2, ?3)",
                 params![id, at, data],
@@ -237,10 +267,15 @@ impl Db {
     }
 
     /// Append a single history entry and prune old records past `max_entries`.
-    pub fn append_history_entry(&self, entry: &Value, max_entries: usize) -> Result<(), AppError> {
+    pub fn append_history_entry(
+        &self,
+        entry: &Value,
+        max_entries: usize,
+    ) -> Result<Value, AppError> {
         let id = entry.get("id").and_then(Value::as_str).unwrap_or_default();
         let at = entry.get("at").and_then(Value::as_i64).unwrap_or(0);
-        let data = serde_json::to_string(entry).map_err(storage)?;
+        let safe = crate::credentials::history(entry);
+        let data = safe.to_string();
 
         let mut conn = self.0.lock().unwrap();
         let tx = conn.transaction().map_err(storage)?;
@@ -261,7 +296,7 @@ impl Db {
         .map_err(storage)?;
 
         tx.commit().map_err(storage)?;
-        Ok(())
+        Ok(safe)
     }
 
     /// Delete a single history entry by id.
@@ -455,6 +490,7 @@ impl Db {
             expires: row.get(9)?,
             max_age: row.get(10)?,
             created_at: row.get(11)?,
+            host_only: row.get(12)?,
         })
     }
 
@@ -466,10 +502,10 @@ impl Db {
     ) -> Result<Vec<Cookie>, AppError> {
         let conn = self.0.lock().unwrap();
         let query = if domain.is_some() {
-            "SELECT id, workspace_id, domain, path, name, value, http_only, secure, same_site, expires, max_age, created_at
+            "SELECT id, workspace_id, domain, path, name, value, http_only, secure, same_site, expires, max_age, created_at, host_only
              FROM cookies WHERE workspace_id = ?1 AND domain = ?2 ORDER BY domain, path, name"
         } else {
-            "SELECT id, workspace_id, domain, path, name, value, http_only, secure, same_site, expires, max_age, created_at
+            "SELECT id, workspace_id, domain, path, name, value, http_only, secure, same_site, expires, max_age, created_at, host_only
              FROM cookies WHERE workspace_id = ?1 ORDER BY domain, path, name"
         };
         let mut stmt = conn.prepare(query).map_err(storage)?;
@@ -492,10 +528,11 @@ impl Db {
     pub fn upsert_cookie(&self, cookie: &Cookie) -> Result<(), AppError> {
         let conn = self.0.lock().unwrap();
         conn.execute(
-            "INSERT INTO cookies(id, workspace_id, domain, path, name, value, http_only, secure, same_site, expires, max_age, created_at)
-             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+            "INSERT INTO cookies(id, workspace_id, domain, path, name, value, http_only, secure, same_site, expires, max_age, created_at, host_only)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
              ON CONFLICT(workspace_id, domain, path, name) DO UPDATE SET
                 value = excluded.value,
+                host_only = excluded.host_only,
                 http_only = excluded.http_only,
                 secure = excluded.secure,
                 same_site = excluded.same_site,
@@ -515,6 +552,7 @@ impl Db {
                 cookie.expires,
                 cookie.max_age,
                 cookie.created_at,
+                cookie.host_only,
             ],
         )
         .map_err(storage)?;
@@ -539,10 +577,13 @@ impl Db {
     }
 
     /// Delete a single cookie by ID.
-    pub fn delete_cookie_by_id(&self, id: &str) -> Result<(), AppError> {
+    pub fn delete_cookie_by_id(&self, workspace_id: &str, id: &str) -> Result<(), AppError> {
         let conn = self.0.lock().unwrap();
-        conn.execute("DELETE FROM cookies WHERE id = ?1", params![id])
-            .map_err(storage)?;
+        conn.execute(
+            "DELETE FROM cookies WHERE workspace_id = ?1 AND id = ?2",
+            params![workspace_id, id],
+        )
+        .map_err(storage)?;
         Ok(())
     }
 
@@ -585,7 +626,7 @@ impl Db {
             .collect::<Vec<_>>()
             .join(", ");
         let sql = format!(
-            "SELECT id, workspace_id, domain, path, name, value, http_only, secure, same_site, expires, max_age, created_at
+            "SELECT id, workspace_id, domain, path, name, value, http_only, secure, same_site, expires, max_age, created_at, host_only
              FROM cookies
              WHERE workspace_id = ? AND (expires IS NULL OR expires >= ?) AND domain IN ({placeholders})
              ORDER BY path DESC, created_at ASC"
@@ -742,7 +783,21 @@ fn init_schema(conn: &Connection) -> Result<(), AppError> {
          CREATE INDEX IF NOT EXISTS cookies_ws_domain ON cookies(workspace_id, domain);
          CREATE UNIQUE INDEX IF NOT EXISTS cookies_unique ON cookies(workspace_id, domain, path, name);",
     )
-    .map_err(storage)
+    .map_err(storage)?;
+
+    // Older jars did not distinguish host-only cookies from Domain cookies.
+    // Keep their values, but never infer permission to send them to subdomains.
+    if !conn
+        .column_exists(None, "cookies", "host_only")
+        .map_err(storage)?
+    {
+        conn.execute(
+            "ALTER TABLE cookies ADD COLUMN host_only INTEGER NOT NULL DEFAULT 1",
+            [],
+        )
+        .map_err(storage)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -791,6 +846,31 @@ mod tests {
     }
 
     #[test]
+    fn history_redacts_appends_replacements_and_legacy_rows() {
+        let db = Db::open_in_memory();
+        let raw = json!({"id":"h", "at":1, "request":{
+            "url":"https://example.org/?token=private",
+            "headers":[{"key":"Authorization","value":"private"}],
+            "auth":{"basic":{"password":"private"}},
+            "body":"opaque private text",
+            "savedResponses":[{"body":"private"}],
+            "preRequestScript":"private"
+        }});
+        let safe = db.append_history_entry(&raw, 200).unwrap();
+        assert!(!safe.to_string().contains("private"));
+        assert_eq!(db.load_history().unwrap()[0], safe);
+        db.save_history(&json!([raw])).unwrap();
+        assert_eq!(db.load_history().unwrap()[0], safe);
+        db.0.lock()
+            .unwrap()
+            .execute("UPDATE history SET data = ?1", [raw.to_string()])
+            .unwrap();
+        db.redact_existing_history().unwrap();
+        db.redact_existing_history().unwrap();
+        assert_eq!(db.load_history().unwrap()[0], safe);
+    }
+
+    #[test]
     fn history_append_prune_delete_and_clear() {
         let db = Db::open_in_memory();
 
@@ -834,11 +914,41 @@ mod tests {
     }
 
     #[test]
+    fn legacy_cookies_are_host_only_until_explicitly_replaced() {
+        let conn = Connection::open_in_memory().unwrap();
+        init_schema(&conn).unwrap();
+        conn.execute_batch(
+            "ALTER TABLE cookies DROP COLUMN host_only;
+            INSERT INTO cookies(id, workspace_id, domain, name, value, created_at)
+            VALUES('1','a','example.com','sid','old',1);",
+        )
+        .unwrap();
+        init_schema(&conn).unwrap();
+        init_schema(&conn).unwrap();
+        let db = Db(Mutex::new(conn));
+        let mut cookie = db.list_cookies("a", None).unwrap().pop().unwrap();
+        assert!(cookie.host_only);
+        assert_eq!(cookie.value, "old");
+        let subdomain = || {
+            db.get_cookies_for_request("a", "api.example.com", "/", true)
+                .unwrap()
+        };
+        assert!(subdomain().is_empty());
+        cookie.host_only = false;
+        db.upsert_cookie(&cookie).unwrap();
+        assert_eq!(subdomain().len(), 1);
+        cookie.host_only = true;
+        db.upsert_cookie(&cookie).unwrap();
+        assert!(subdomain().is_empty());
+    }
+
+    #[test]
     fn cookie_crud_and_matching() {
         let db = Db::open_in_memory();
         let c1 = Cookie {
             id: "c1".into(),
             workspace_id: "ws-a".into(),
+            host_only: false,
             domain: "api.example.com".into(),
             path: "/v1".into(),
             name: "auth_token".into(),
@@ -853,6 +963,7 @@ mod tests {
         let c2 = Cookie {
             id: "c2".into(),
             workspace_id: "ws-a".into(),
+            host_only: false,
             domain: "example.com".into(),
             path: "/".into(),
             name: "theme".into(),
@@ -893,7 +1004,9 @@ mod tests {
         assert_eq!(cookies_after[0].value, "new_token_456");
 
         // 6. Delete cookie by id
-        db.delete_cookie_by_id(&c1.id).unwrap();
+        db.delete_cookie_by_id("ws-b", &c1.id).unwrap();
+        assert_eq!(db.list_cookies("ws-a", None).unwrap().len(), 2);
+        db.delete_cookie_by_id("ws-a", &c1.id).unwrap();
         let cookies_after_delete = db.list_cookies("ws-a", None).unwrap();
         assert_eq!(cookies_after_delete.len(), 1);
         assert_eq!(cookies_after_delete[0].name, "theme");
