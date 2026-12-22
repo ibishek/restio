@@ -37,6 +37,9 @@
   } = $props();
 
   type View = "collections" | "history";
+  const actionRow =
+    "grid grid-cols-[minmax(0,1fr)_auto] items-center rounded-md pr-1 transition-colors";
+  const rowHighlight = "[&:hover]:bg-muted focus-within:bg-muted";
   let view = $state<View>("collections");
   let query = $state("");
   let searchInput: HTMLInputElement | null = $state(null);
@@ -362,8 +365,8 @@
     <nav class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
       {#each filteredHistory as h (h.id)}
         {@const lbl = requestLabel(h.request)}
-        <div class="group relative">
-          <Button variant="row" size="row" onclick={() => loadRequest(h.request)} class="pr-8">
+        <div class="{actionRow} {rowHighlight}">
+          <Button variant="row" size="row" onclick={() => loadRequest(h.request)} class="pr-1 hover:bg-transparent">
             <MethodBadge method={lbl} />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-13 text-ink-muted">
@@ -440,11 +443,11 @@
          open, ⋯ menu) are keyboard-accessible buttons inside. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
-      class="group relative flex items-center rounded-md transition-colors {dropTarget === node.id
+      class="{actionRow} {dropTarget === node.id
         ? dropEdge === 'before'
           ? 'shadow-drop-indicator'
           : 'bg-brand/10 ring-1 ring-inset ring-brand/50'
-        : 'hover:bg-panel-2'}"
+        : rowHighlight + ' has-[[aria-haspopup=menu][aria-expanded=true]]:bg-muted'}"
       draggable={!isCollection}
       ondragstart={(e) => {
         if (!isCollection) onDragStart(e, { kind: "folder", loc, id: node.id });
@@ -453,11 +456,11 @@
       ondrop={isCollection ? undefined : (e) => onFolderDrop(e, loc, node.id)}
     >
       <Button
-        variant="ghost"
-        size="compact"
+        variant="row"
+        size="row"
         onclick={() => toggle(node.id)}
         aria-expanded={open}
-        class="flex min-w-0 flex-1 shrink justify-start items-center gap-1.5 py-2 pr-1 pl-1 text-left text-13 font-semibold text-ink"
+        class="gap-1.5 px-1 py-2 font-normal text-ink-muted hover:bg-transparent"
       >
         <span class="text-ink-faint transition-transform duration-200" class:rotate-90={open}>
           <Icon name="chevron-right" size={14} />
@@ -467,7 +470,7 @@
         {:else}
           <Icon name="folder" size={15} class="shrink-0 text-ink-muted" />
         {/if}
-        <span class="truncate {(node as Folder).deprecated ? 'text-ink-faint line-through' : ''}">
+        <span class="truncate text-13 {(node as Folder).deprecated ? 'text-ink-faint line-through' : ''}">
           {node.name}
         </span>
         {#if (node as Folder).deprecated}
@@ -483,7 +486,7 @@
         align="end"
         label="Actions for {node.name}"
         width="w-44"
-        class="grid size-6 place-items-center rounded-md text-ink-faint hover:bg-muted hover:text-ink"
+        class="grid size-6 place-items-center rounded-md text-ink-faint hover:bg-foreground/10 hover:text-ink"
       >
         {#snippet trigger()}
           <Ellipsis size={15} />
@@ -536,10 +539,13 @@
         <ul class="space-y-0.5">
           {#each node.requests as req (req.id)}
             {@const lbl = requestLabel(req)}
+            {@const active = isActive(req)}
             <li
-              class="group/req relative rounded-md {dropTarget === req.id
+              class="{actionRow} {dropTarget === req.id
                 ? 'bg-brand/10 ring-1 ring-inset ring-brand/50'
-                : ''}"
+                : active
+                  ? 'bg-primary/10 ring-1 ring-primary/15 ring-inset'
+                  : rowHighlight}"
               draggable="true"
               ondragstart={(e) => onDragStart(e, { kind: "request", loc, id: req.id })}
               ondragover={(e) => onDragOver(e, loc, req.id)}
@@ -550,10 +556,8 @@
                 variant="row"
                 size="row"
                 onclick={() => loadRequest(req, loc)}
-                aria-current={isActive(req) ? "page" : undefined}
-                class="py-1.5 pr-7 pl-2 text-left transition-colors {isActive(req)
-                  ? 'bg-primary/10 text-foreground ring-1 ring-primary/15 ring-inset'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+                aria-current={active ? "page" : undefined}
+                class="pr-1 hover:bg-transparent {active ? 'text-foreground' : 'text-muted-foreground'}"
               >
                 <MethodBadge method={lbl} />
                 <span class="truncate text-13 {req.deprecated ? 'text-ink-faint line-through' : ''}">

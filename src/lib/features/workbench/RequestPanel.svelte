@@ -1,6 +1,6 @@
 <script lang="ts">
   import { scriptTrust } from "./stores/scriptTrust.svelte";
-  import { gridInputClass } from "#lib/components/ui/fields";
+  import { gridInputClass, requestInputClass } from "#lib/components/ui/fields";
   import {
     Checkbox,
     ChoiceGroup,
@@ -710,7 +710,7 @@ rio.setEnv("fakePhone", faker.phone.number());
       class="min-h-0 flex-1 overflow-y-auto p-4 overscroll-contain [@media(max-height:650px)]:py-1.5"
     >
       {#if tab.reqTab === "params"}
-        {@render keyValueEditor(tab.request.params, "Query parameter", false, onParamsChange)}
+        {@render keyValueEditor(tab.request.params, "Query parameter", requestInputClass, false, onParamsChange)}
       {:else if tab.reqTab === "headers"}
         <div class="mb-2.5 flex items-center justify-between">
           <span class="text-xs text-ink-muted">Request headers</span>
@@ -725,7 +725,7 @@ rio.setEnv("fakePhone", faker.phone.number());
             <span>Add SSE Preset</span>
           </Button>
         </div>
-        {@render keyValueEditor(tab.request.headers, "Header", true)}
+        {@render keyValueEditor(tab.request.headers, "Header", requestInputClass, true)}
       {:else if tab.reqTab === "body"}
         <div class="space-y-3">
           <!-- Body mode selector -->
@@ -781,7 +781,7 @@ rio.setEnv("fakePhone", faker.phone.number());
               class="h-40 w-full "
             ></TextArea>
           {:else if tab.request.bodyMode === "form"}
-            {@render keyValueEditor(tab.request.formFields, "Field name")}
+            {@render keyValueEditor(tab.request.formFields, "Field name", gridInputClass)}
           {:else if tab.request.bodyMode === "multipart"}
             {@render multipartEditor()}
           {:else}
@@ -984,7 +984,7 @@ rio.setEnv("fakePhone", faker.phone.number());
   {/await}
 {/if}
 
-{#snippet keyValueEditor(list: KeyValue[], label: string, suggest = false, onChange?: () => void)}
+{#snippet keyValueEditor(list: KeyValue[], label: string, inputClass: string, suggest = false, onChange?: () => void)}
   <div class="overflow-hidden rounded-lg border border-line">
     <div
       class="grid grid-kv items-stretch border-b border-line bg-panel-2/50 text-11 font-medium tracking-wide text-ink-faint uppercase"
@@ -1020,7 +1020,7 @@ rio.setEnv("fakePhone", faker.phone.number());
           }}
           placeholder={label}
           spellcheck="false"
-          class={gridInputClass}
+          class={inputClass}
         />
         <VarInput
           bind:value={row.value}
@@ -1030,7 +1030,7 @@ rio.setEnv("fakePhone", faker.phone.number());
           }}
           placeholder="Value"
           containerClass="h-full"
-          class={gridInputClass}
+          class={inputClass}
         />
         <div class="flex items-center justify-center border-l border-line">
           <Button
