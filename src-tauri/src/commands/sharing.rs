@@ -56,7 +56,6 @@ pub fn sharing_init(
     dir: String,
 ) -> Result<GitStatus, AppError> {
     let target = PathBuf::from(&dir);
-    sync::init(&target)?;
 
     // Copy the current collections into the new repo and repoint storage there.
     let current = db.collections_path(&app)?;
@@ -66,11 +65,12 @@ pub fn sharing_init(
     } else {
         data
     };
+    crate::credentials::check_shared(&seed)?;
+    sync::init(&target)?;
     let dest = target.join(COLLECTIONS_IN_REPO);
     store::write_json_atomic(&dest, &seed)?;
-    db.set_collections_path(&dest.to_string_lossy())?;
-
     sync::stage_commit(&target, COLLECTIONS_IN_REPO, "Initial collections")?;
+    db.set_collections_path(&dest.to_string_lossy())?;
     Ok(sync::status(&target))
 }
 
@@ -116,6 +116,7 @@ pub fn sharing_publish(
         message
     };
     sync::stage_commit(&dir, &file, &msg)?;
+    sync::check_outgoing(&dir, &file)?;
     sync::push(&dir)?;
     Ok(sync::status(&dir))
 }

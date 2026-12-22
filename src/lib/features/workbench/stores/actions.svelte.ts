@@ -1,3 +1,4 @@
+import { reviewScripts } from "./scriptTrust.svelte";
 // Request execution, cancellation, row manipulation, and cURL import.
 
 import { cancelRequest, sendRequest, wsConnect, wsDisconnect, wsSend } from "#lib/ipc";
@@ -167,6 +168,14 @@ export async function send(): Promise<void> {
     return;
   }
 
+  const composed = structuredClone($state.snapshot(t.request)) as HttpRequest;
+  const workspace = wb.activeWorkspaceId;
+  let environment = wb.activeEnvId;
+  const sameScope = () =>
+    workspace === wb.activeWorkspaceId && environment === wb.activeEnvId && wb.tabs.includes(t);
+  if (composed.preRequestScript?.trim() || composed.testScript?.trim()) {
+    if (!(await reviewScripts([composed])) || !sameScope() || t.sending) return;
+  }
   const runId = uid();
   t.currentRunId = runId;
   t.cancelled = false;
@@ -177,49 +186,53 @@ export async function send(): Promise<void> {
   t.testResults = [];
   t.scriptLogs = [];
   t.streamEvents = [];
+  t.streamTruncated = false;
   t.streamText = "";
   t.isStreaming = false;
   t.streamMetrics = defaultStreamMetrics();
 
   // 1. Pre-request script execution
-  if (t.request.preRequestScript && t.request.preRequestScript.trim()) {
+  if (composed.preRequestScript && composed.preRequestScript.trim()) {
     try {
       const envMap = Object.fromEntries(
         activeEnvironment()
           ?.variables.filter((v) => v.enabled && v.key)
           .map((v) => [v.key, v.value]) ?? [],
       );
-      const preResult = await runScript(t.request.preRequestScript, {
+      const preResult = await runScript(composed.preRequestScript, {
         environment: envMap,
         request: {
-          url: t.request.url,
-          method: t.request.method,
-          headers: t.request.headers,
-          body: t.request.body,
+          url: composed.url,
+          method: composed.method,
+          headers: composed.headers,
+          body: composed.body,
         },
       });
+      if (t.cancelled || !sameScope()) throw new Error("Script run cancelled");
+      if (preResult.error) throw new Error(preResult.error);
       if (preResult.logs.length) t.scriptLogs.push(...preResult.logs);
       if (Object.keys(preResult.environmentUpdates).length > 0) {
         applyEnvUpdates(preResult.environmentUpdates);
+        environment = wb.activeEnvId;
       }
       if (preResult.requestUpdates?.body !== undefined) {
-        t.request.body = preResult.requestUpdates.body;
-        if (t.request.bodyMode === "none") {
-          t.request.bodyMode = "json";
+        composed.body = preResult.requestUpdates.body;
+        if (composed.bodyMode === "none") {
+          composed.bodyMode = "json";
         }
       }
       if (preResult.requestUpdates?.url !== undefined) {
-        t.request.url = preResult.requestUpdates.url;
-      }
-      if (preResult.error) {
-        toast.warn("Pre-request script error", preResult.error);
+        composed.url = preResult.requestUpdates.url;
       }
     } catch (err) {
-      toast.warn("Pre-request error", err instanceof Error ? err.message : String(err));
+      t.sending = false;
+      t.currentRunId = null;
+      t.error = err instanceof Error ? err.message : String(err);
+      toast.warn("Request stopped", t.error);
+      return;
     }
   }
 
-  const composed = structuredClone($state.snapshot(t.request)) as HttpRequest;
   composed.url = composePath(composed.url, t.requestLocation);
   composed.auth = effectiveAuth(t.requestLocation, composed.auth);
 
@@ -239,8 +252,10 @@ export async function send(): Promise<void> {
     let streamSwitched = false;
 
     t.response = await sendRequest(runId, resolved, (chunk) => {
+      if (t.currentRunId !== runId || t.cancelled || t.streamTruncated) return;
       const result = streamParser.pushChunk(chunk);
-      if (result.isSse && result.newEvents.length > 0) {
+      t.streamTruncated = result.truncated;
+      if (result.truncated || (result.isSse && result.newEvents.length > 0)) {
         t.isStreaming = true;
         t.streamEvents.push(...result.newEvents);
         if (result.newText) {
@@ -260,14 +275,14 @@ export async function send(): Promise<void> {
     const r = t.response;
 
     // 2. Post-response / Tests script execution
-    if (t.request.testScript && t.request.testScript.trim()) {
+    if (composed.testScript?.trim() && sameScope() && !t.cancelled) {
       try {
         const postEnvMap = Object.fromEntries(
           activeEnvironment()
             ?.variables.filter((v) => v.enabled && v.key)
             .map((v) => [v.key, v.value]) ?? [],
         );
-        const testOutput = await runScript(t.request.testScript, {
+        const testOutput = await runScript(composed.testScript, {
           environment: postEnvMap,
           request: {
             url: resolved.url,
@@ -277,6 +292,7 @@ export async function send(): Promise<void> {
           },
           response: r,
         });
+        if (!sameScope() || t.cancelled) return;
         t.testResults = testOutput.testResults;
         if (testOutput.logs.length) t.scriptLogs.push(...testOutput.logs);
         if (Object.keys(testOutput.environmentUpdates).length > 0) {

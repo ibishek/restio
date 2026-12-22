@@ -47,6 +47,12 @@
 </script>
 
 <div class="flex h-full flex-col overflow-hidden bg-surface-base font-sans">
+  {#if tab.streamTruncated}
+    <p role="status" class="border-b border-line bg-panel px-4 py-2 text-xs text-warn">
+      Preview limit reached. Metrics, copy and export cover only the preview.
+      {#if tab.response}Use Body for the full response.{:else if tab.sending}The download is still running.{/if}
+    </p>
+  {/if}
   <!-- Top Stream Status & Metrics Toolbar -->
   <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle bg-surface-subtle px-4 py-2 text-xs">
     <!-- Status & Live Metrics -->

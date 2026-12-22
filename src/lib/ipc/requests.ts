@@ -8,7 +8,14 @@ export const sendRequest = (
   onChunk?: (chunk: StreamChunk) => void,
 ) => {
   const onStream = new Channel<StreamChunk>(onChunk);
-  return call<HttpResponse>("send_request", { runId, req, onStream });
+  // Examples and script sources never participate in the native transfer.
+  const payload = {
+    ...req,
+    savedResponses: undefined,
+    preRequestScript: undefined,
+    testScript: undefined,
+  };
+  return call<HttpResponse>("send_request", { runId, req: payload, onStream, preview: !!onChunk });
 };
 
 /** Abort an in-flight request by its run-id. */

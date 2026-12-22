@@ -23,7 +23,10 @@ export const saveHistory = (history: HistoryEntry[]) => call<void>("save_history
 
 /** Append a single history entry to the persistent send log. */
 export const appendHistoryEntry = (entry: HistoryEntry) =>
-  call<void>("append_history_entry", { entry });
+  call<HistoryEntry>("append_history_entry", { entry });
+
+/** Return a copy sanitized by the same rules used for history and Git. */
+export const redactForExport = <T>(document: T) => call<T>("redact_for_export", { document });
 
 /** Delete a single history entry by its ID. */
 export const deleteHistoryEntry = (id: string) => call<void>("delete_history_entry", { id });

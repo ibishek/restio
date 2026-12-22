@@ -9,6 +9,8 @@
   import ResponsePanel from "./ResponsePanel.svelte";
   import TabStrip from "./TabStrip.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
+  import ScriptReview from "./ScriptReview.svelte";
+  import { scriptTrust } from "./stores/scriptTrust.svelte";
   import {
     wb,
     runnerState,
@@ -194,6 +196,7 @@
   // inputs) so ⌘↵/⌘S fire while editing; bare keys only when not typing. Each
   // dialog owns its own Escape, so we skip editor combos while one is open.
   function onWindowKey(e: KeyboardEvent) {
+    if (scriptTrust.review) return;
     const isMod = e.metaKey || e.ctrlKey;
 
     if (isMod && !e.altKey) {
@@ -688,4 +691,5 @@
 {/if}
 
 <ConfirmDialog />
+<ScriptReview />
 <Toaster />

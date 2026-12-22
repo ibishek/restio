@@ -1,6 +1,6 @@
 [package]
 name = "restio"
-version = "0.2.1"
+version = "0.2.2"
 description = "A Tauri App"
 authors = ["Ambition Guru <abhishek@ambition.guru>"]
 license = "MIT"
@@ -38,10 +38,13 @@ reqwest = { version = "0.12", default-features = false, features = [
   "brotli",
   "deflate",
   "multipart",
+  "stream",
 ] }
 thiserror = "2"
 # `fs` for async file reads when attaching binary / multipart-file bodies.
-tokio = { version = "1", features = ["rt", "fs", "sync", "time", "macros"] }
+tokio = { version = "1", features = ["rt", "fs", "time", "io-util", "sync", "macros", "net"] }
+tokio-util = { version = "0.7", features = ["io"] }
+tempfile = "3"
 # Direct dep (also in reqwest's tree) for correct x-www-form-urlencoded encoding.
 url = "2"
 base64 = "0.23"
@@ -50,6 +53,8 @@ base64 = "0.23"
 # compiles SQLite from source so there's no system-library dependency.
 rusqlite = { version = "0.44", features = ["bundled"] }
 cookie = "0.18"
+regex = "1"
+psl = "2"
 tokio-tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 

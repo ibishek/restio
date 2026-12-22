@@ -955,12 +955,13 @@ rio.setEnv("fakePhone", faker.phone.number());
             Request timeout (milliseconds)
           </label>
           <p class="text-xs text-ink-faint">
-            Maximum time to wait before timing out (default is 30,000 ms / 30 seconds). Leave empty for default.
+            Enter 100 to 600,000 ms. Leave empty for the 30-second default.
           </p>
           <input
             id="req-timeout"
             type="number"
             min="100"
+            max="600000"
             step="100"
             placeholder="30000"
             bind:value={tab.request.timeoutMs}

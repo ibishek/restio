@@ -36,6 +36,7 @@ export {
   saveEnvironments,
   saveHistory,
   appendHistoryEntry,
+  redactForExport,
   deleteHistoryEntry,
   clearHistoryStore,
   saveResponseBody,

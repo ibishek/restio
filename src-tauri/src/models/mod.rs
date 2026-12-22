@@ -156,6 +156,7 @@ pub struct Cookie {
     pub id: String,
     pub workspace_id: String,
     pub domain: String,
+    pub host_only: bool,
     pub path: String,
     pub name: String,
     pub value: String,
@@ -194,6 +195,7 @@ pub struct HttpResponse {
 #[serde(rename_all = "camelCase")]
 pub struct StreamChunk {
     pub index: usize,
+    pub truncated: bool,
     pub text: String,
     pub elapsed_ms: u64,
     pub bytes: usize,

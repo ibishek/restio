@@ -114,6 +114,7 @@
       path: newPath.trim() || "/",
       name: newName.trim(),
       value: newValue,
+      hostOnly: true,
       httpOnly: newHttpOnly,
       secure: newSecure,
       sameSite: newSameSite,

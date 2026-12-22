@@ -264,4 +264,43 @@ describe("scriptRunner", () => {
     expect(result.environmentUpdates.app_io).toBe("RestIO");
     expect(result.environmentUpdates.app_am).toBe("Legacy");
   });
+
+  it("runs without browser, network, native, or Node APIs", async () => {
+    const result = await runScript(
+      `
+      rio.test("isolated", () => {
+        for (const key of ["window","document","fetch","WebSocket","process","require","__TAURI_INTERNALS__","postMessage","localStorage"]) {
+          rio.expect(typeof globalThis[key]).to.equal("undefined");
+        }
+        rio.expect(atob(btoa("hello"))).to.equal("hello");
+      });
+    `,
+      { environment: {}, request: dummyRequest },
+    );
+    expect(result.testResults[0]?.passed).toBe(true);
+  });
+
+  it("discards changes on failure and starts each script in a fresh realm", async () => {
+    const context = { environment: {}, request: dummyRequest };
+    const failed = await runScript(
+      'globalThis.marker = true; rio.setEnv("secret", "value"); throw Error("stop")',
+      context,
+    );
+    expect(failed.environmentUpdates).toEqual({});
+    const next = await runScript('rio.setEnv("marker", typeof globalThis.marker)', context);
+    expect(next.environmentUpdates.marker).toBe("undefined");
+  });
+
+  it("interrupts CPU-bound scripts and unresolved async tests", async () => {
+    const context = { environment: {}, request: dummyRequest };
+    const loop = await runScript("while (true) {}", context, 250);
+    expect(loop.success).toBe(false);
+    expect(loop.error).toMatch(/interrupt|timed out/i);
+    const pending = await runScript(
+      'rio.test("pending", () => new Promise(() => {}))',
+      context,
+      250,
+    );
+    expect(pending.success).toBe(false);
+  });
 });

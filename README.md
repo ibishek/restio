@@ -105,9 +105,76 @@ pnpm tauri dev
 with hot-reload for the frontend. First run compiles Rust and may take a few
 minutes; later runs are fast.
 
+## Request and preview limits
+
+RestIO admits up to eight concurrent HTTP requests. Each request has a 30-second
+default timeout covering uploads and response consumption. Set a value between
+100 and 600,000 milliseconds in the request settings.
+
+| Resource                | Limit and behavior                                                                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Request text and fields | 8 MiB of input text and 1,024 rows across headers, query, form and multipart fields                                                 |
+| Uploads                 | Stream up to 16 regular files totaling 256 MiB per request                                                                          |
+| Response body           | At 5 MiB RestIO writes to Downloads. Above 256 MiB of decoded data the request fails. Cancellation and errors remove partial files. |
+| SSE preview             | First 2 MiB or 4,096 chunks, up to 1,000 events, 131,072 characters per event and 262,144 characters of generated text              |
+| Collection runner       | 1–100 iterations, 1,000 requests per run, 0–60 seconds between calls and 16 MiB of serialized results                               |
+| Runner transfers        | After a completed step brings response bytes to 1 GiB or more, RestIO skips remaining steps.                                        |
+
+When the preview stops, the request continues within its size and time limits.
+Copy and export in the Stream tab include only the preview. Use the Body tab
+for the full successful response. Large or deeply nested JSON falls back to
+plain text. Completed downloads remain on disk until you remove them.
+
+## Webview security
+
+RestIO's bundled webview denies resources by default. Tauri authorizes the
+SvelteKit startup script at build time. The page can load local assets and
+data images, use inline styles for layout, communicate over Tauri IPC, and
+fetch the version file from GitHub. User API requests run in Rust and do
+not require adding API hosts to the webview policy.
+
+The QuickJS worker receives its own response policy in `src-tauri/src/webview.rs`.
+Only the worker can compile WebAssembly. It cannot open network connections
+or start additional workers. In development, SvelteKit supplies a per-page
+nonce, Vite allows hot reload, and the worker imports local development modules.
+
+## Handling credentials
+
+Use environment references such as `{{api_token}}` in requests. RestIO stores collections
+as plaintext JSON and keeps environment values in local SQLite. Masked authentication
+inputs protect against casual viewing. Local storage remains unencrypted.
+
+- History masks recognized credentials and omits scripts, saved examples and local file
+  paths. On startup RestIO applies these rules to existing SQLite history. Reopened
+  requests may need credentials, scripts or attachments restored.
+- Postman collection and OpenAPI previews, downloads and copies use redacted data.
+  Scripts and local paths are removed, and opaque text bodies are masked. Postman
+  environment exports contain keys and enabled flags with blank values.
+- Generated code defaults to a redacted template. Opting into credentials also
+  resolves environment variables. Treat that output as sensitive. Runner reports
+  omit resolved URLs, request names, logs, test names and error text.
+- Git sharing checks known credential fields before committing and checks unpublished
+  versions of the collection file before pushing. Sharing stops when credentials are
+  detected or unrelated files are staged. Review scripts, custom fields, free text,
+  filenames and earlier commits yourself. Field-based checks cannot detect every secret.
+
+Redaction leaves existing collection files, backups and Git history intact. If a real
+credential has already been shared, rotate it with its issuer.
+
 ## Scripting & Testing (`rio.*` / `io.*`)
 
-RestIO includes a sandboxed JavaScript runtime for automating workflows and verifying responses before and after requests are sent.
+Before sending a scripted request, RestIO shows the pre-request and test code for review.
+Cancel stops the send. Approval lasts for one send or one collection run, including all
+selected iterations. Imported and Git-synced collections cannot carry approval.
+Review the destination and code carefully. Scripts can read enabled environment values,
+change the outgoing URL and body, read responses, and update variables.
+
+Each script runs in a fresh QuickJS WebAssembly context inside a disposable worker.
+The guest has no browser, network, Web Crypto, or Tauri APIs. It supports the RestIO
+API, Faker, timers, and base64 helpers. Limits are five seconds per script, 64 MiB
+of guest heap, 8,388,608 input characters, and 1,048,576 output characters.
+A pre-request runtime error stops that request. Script changes to the URL and
+body apply to the current send and leave the editor draft intact.
 
 ### Execution Lifecycle
 
@@ -305,6 +372,20 @@ as well when you've touched Rust.
   `.svelte` templates** (no `.svelte` formatter is wired up yet).
 - oxfmt also formats Markdown and JSON. The vendored, hash-locked skills under
   `.agents/` are intentionally excluded — leave that ignore in place.
+
+### Dependency audits
+
+GitHub Actions checks both lockfiles independently on pull requests targeting
+`main`, pushes to `main`, and Mondays at 03:23 UTC. You can also run **Dependency
+audits** manually from the Actions tab. Both checks need network access and run
+separately from `pnpm verify`.
+
+- Run `pnpm run audit:js` to check the entire workspace, including docs and
+  development dependencies. High and critical findings fail the check.
+  Run `pnpm audit` to see details for lower severities.
+- Install the Rust scanner once with `cargo install cargo-audit --version 0.23.0 --locked`.
+  Run `pnpm run audit:rust` to check `src-tauri/Cargo.lock` against RustSec.
+  Vulnerabilities fail the check. Informational warnings remain visible in the log.
 
 ## Project Structure
 

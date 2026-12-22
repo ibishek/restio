@@ -6,7 +6,13 @@ import type { SseEvent, StreamChunk, StreamMetrics } from "#lib/types";
  * and real-time generation metrics.
  */
 
+export const MAX_EVENTS = 1000;
+export const MAX_EVENT_CHARS = 128 * 1024;
+export const MAX_TEXT_CHARS = 256 * 1024;
+const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
+
 export interface ParsedChunkResult {
+  truncated: boolean;
   newEvents: SseEvent[];
   newText: string;
   isSse: boolean;
@@ -16,7 +22,7 @@ export interface ParsedChunkResult {
 export class StreamParser {
   private buffer = "";
   private eventCounter = 0;
-  private startTime = 0;
+  private truncated = false;
   private firstTokenTime: number | null = null;
   private totalBytes = 0;
   private accumulatedText = "";
@@ -29,7 +35,7 @@ export class StreamParser {
   public reset(): void {
     this.buffer = "";
     this.eventCounter = 0;
-    this.startTime = Date.now();
+    this.truncated = false;
     this.firstTokenTime = null;
     this.totalBytes = 0;
     this.accumulatedText = "";
@@ -40,55 +46,55 @@ export class StreamParser {
    * Process an incoming raw chunk from the IPC channel.
    */
   public pushChunk(chunk: StreamChunk): ParsedChunkResult {
-    this.totalBytes += chunk.bytes;
-    if (this.startTime === 0) {
-      this.startTime = Date.now() - chunk.elapsedMs;
-    }
-
-    const chunkText = chunk.text;
-    this.buffer += chunkText;
-
-    // Detect SSE signatures: buffer begins with or contains line-start SSE markers
-    if (
-      !this.isSseDetected &&
-      (this.buffer.startsWith("data:") ||
-        this.buffer.includes("\ndata:") ||
-        this.buffer.includes("\r\ndata:") ||
-        this.buffer.startsWith("event:") ||
-        this.buffer.includes("\nevent:") ||
-        this.buffer.includes("\r\nevent:") ||
-        this.buffer.startsWith(":") ||
-        this.buffer.includes("\n:"))
-    ) {
-      this.isSseDetected = true;
-    }
-
     const newEvents: SseEvent[] = [];
     let deltaText = "";
+    if (
+      chunk.truncated ||
+      this.totalBytes + chunk.bytes > MAX_PREVIEW_BYTES ||
+      this.buffer.length + chunk.text.length > MAX_PREVIEW_BYTES
+    ) {
+      this.truncated = true;
+    }
 
-    if (this.isSseDetected) {
-      // Split on double newlines per SSE specification (\n\n, \r\n\r\n, \r\r)
-      const parts = this.buffer.split(/\r\n\r\n|\n\n|\r\r/);
-      // The last part is incomplete unless the buffer ended with double newline
-      this.buffer = parts.pop() ?? "";
+    if (!this.truncated) {
+      this.totalBytes += chunk.bytes;
+      this.buffer += chunk.text;
+      this.isSseDetected ||= /(?:^|[\r\n])(?:data:|event:|id:|:)/.test(this.buffer);
 
-      for (const block of parts) {
-        if (!block.trim()) continue;
-        const parsed = this.parseSseBlock(block, chunk.elapsedMs);
-        if (parsed) {
+      // Scan one event at a time so a burst of tiny frames cannot allocate a
+      // large split array before the count limit is applied.
+      if (this.isSseDetected) {
+        const separator = /\r\n\r\n|\n\n|\r\r/g;
+        let start = 0;
+        let match: RegExpExecArray | null;
+        while ((match = separator.exec(this.buffer)) !== null) {
+          if (match.index - start > MAX_EVENT_CHARS || this.eventCounter >= MAX_EVENTS) {
+            this.truncated = true;
+            break;
+          }
+          const block = this.buffer.slice(start, match.index);
+          start = separator.lastIndex;
+          const parsed = this.parseSseBlock(block, chunk.elapsedMs);
+          if (!parsed) continue;
           newEvents.push(parsed);
           const extracted = this.extractLlmDelta(parsed.data);
           if (extracted) {
-            deltaText += extracted;
-            if (this.firstTokenTime === null) {
-              this.firstTokenTime = chunk.elapsedMs;
+            this.firstTokenTime ??= chunk.elapsedMs;
+            const available = MAX_TEXT_CHARS - this.accumulatedText.length - deltaText.length;
+            if (extracted.length > available) {
+              deltaText += extracted.slice(0, available);
+              this.truncated = true;
+              break;
             }
+            deltaText += extracted;
           }
         }
+        this.buffer = this.buffer.slice(start);
+        this.accumulatedText += deltaText;
       }
-
-      this.accumulatedText += deltaText;
+      if (this.buffer.length > MAX_EVENT_CHARS) this.truncated = true;
     }
+    if (this.truncated) this.buffer = "";
 
     // Approximate token count: ~4 characters per token as standard LLM heuristic
     const approxTokens = Math.max(1, Math.round(this.accumulatedText.length / 4));
@@ -105,6 +111,7 @@ export class StreamParser {
     };
 
     return {
+      truncated: this.truncated,
       newEvents,
       newText: deltaText,
       isSse: this.isSseDetected,
@@ -116,7 +123,7 @@ export class StreamParser {
    * Parse a single SSE block (delimited by double newline).
    */
   private parseSseBlock(block: string, elapsedMs: number): SseEvent | null {
-    const lines = block.split(/\r?\n/);
+    const lines = block.split(/\r\n|[\r\n]/);
     let eventType = "message";
     let eventId: string | undefined;
     const dataLines: string[] = [];

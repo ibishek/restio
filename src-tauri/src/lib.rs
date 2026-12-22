@@ -1,4 +1,5 @@
 mod commands;
+mod credentials;
 mod error;
 mod http;
 mod models;
@@ -6,6 +7,7 @@ mod state;
 mod store;
 mod sync;
 mod tray;
+mod webview;
 mod ws;
 
 use std::sync::Arc;
@@ -44,6 +46,7 @@ pub fn run() {
             // app handle exists, then hand it to managed state.
             let db = Db::new(app.handle())?;
             app.manage(db);
+            webview::create(app)?;
             // System-tray icon + menu (see tray.rs). Pairs with the close-to-tray
             // window handler below.
             tray::create(app)?;
@@ -63,6 +66,7 @@ pub fn run() {
             cancel_request,
             load_collections,
             save_collections,
+            credentials::redact_for_export,
             get_collections_path,
             set_collections_path,
             load_environments,

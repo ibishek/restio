@@ -5,7 +5,7 @@
   import { openFile, pickSaveFile, saveResponseBody, saveResponseToFile } from "#lib/ipc";
   import type { HttpResponse, SavedResponse } from "#lib/types";
   import { extForContentType, humanBytes, saveFiltersForContentType } from "#lib/utils/format";
-  import { highlightJson } from "#lib/utils/highlight";
+  import { formatJsonPreview, highlightJson } from "#lib/utils/highlight";
   import ServerTimingViewer from "./ServerTimingViewer.svelte";
   import StreamViewer from "./StreamViewer/StreamViewer.svelte";
   import WebSocketPane from "./WebSocketPane.svelte";
@@ -70,7 +70,7 @@
   );
 
   const hasStream = $derived(
-    tab.streamEvents.length > 0 ||
+    tab.streamTruncated || tab.streamEvents.length > 0 ||
       (currentResponse?.headers["content-type"] ?? "").toLowerCase().includes("text/event-stream"),
   );
 
@@ -136,24 +136,15 @@
     return "text";
   });
 
-  // Pretty-print JSON; everything text stays as-is. Skipped entirely when the
-  // body is too large (parsing it would block the main thread).
-  const prettyBody = $derived.by(() => {
-    const r = currentResponse;
-    if (!r || tooLarge || isBase64) return "";
-    if (kind === "json") {
-      try {
-        return JSON.stringify(JSON.parse(r.body), null, 2);
-      } catch {
-        // not valid JSON — show raw
-      }
-    }
-    return r.body;
-  });
-
-  const highlighted = $derived(
-    kind === "json" && !tooLarge && size < MAX_HIGHLIGHT_BYTES ? highlightJson(prettyBody) : "",
+  const formattedJson = $derived(
+    kind === "json" && !tooLarge && !isBase64 && currentResponse && size < MAX_HIGHLIGHT_BYTES
+      ? formatJsonPreview(currentResponse.body)
+      : null,
   );
+  const prettyBody = $derived(
+    !currentResponse || tooLarge || isBase64 ? "" : (formattedJson ?? currentResponse.body),
+  );
+  const highlighted = $derived(formattedJson ? highlightJson(formattedJson) : "");
   const dataUrl = $derived(
     isBase64 && !tooLarge && currentResponse
       ? `data:${contentType};base64,${currentResponse.body}`
@@ -591,7 +582,10 @@
     </div>
   {/if}
 
-  {#if currentResponse || tab.streamEvents.length > 0}
+  {#if currentResponse || tab.streamEvents.length > 0 || tab.streamTruncated}
+    {#if tab.error && !tab.sending && !currentResponse}
+      <p role="alert" class="px-4 py-2 text-xs text-danger">{tab.error}</p>
+    {/if}
     <div class="flex shrink-0 items-center gap-1 border-y border-line px-4">
       {#each tabs as rt (rt.id)}
         <button

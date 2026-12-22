@@ -78,7 +78,7 @@
     {#if auth.type === "bearer"}
       <label class="block">
         <span class="mb-1 block text-11 font-medium tracking-wide text-ink-faint uppercase">Token</span>
-        <VarInput bind:value={auth.bearer.token} {onchange} placeholder="Token or {'{{'}token{'}}'}" class={fieldCls} />
+        <VarInput secret bind:value={auth.bearer.token} {onchange} placeholder="Token or {'{{'}token{'}}'}" class={fieldCls} />
       </label>
     {:else if auth.type === "basic"}
       <div class="grid grid-cols-2 gap-3">
@@ -88,7 +88,7 @@
         </label>
         <label class="block">
           <span class="mb-1 block text-11 font-medium tracking-wide text-ink-faint uppercase">Password</span>
-          <VarInput bind:value={auth.basic.password} {onchange} placeholder="Password" class={fieldCls} />
+          <VarInput secret bind:value={auth.basic.password} {onchange} placeholder="Password" class={fieldCls} />
         </label>
       </div>
     {:else if auth.type === "apikey"}
@@ -99,7 +99,7 @@
         </label>
         <label class="block">
           <span class="mb-1 block text-11 font-medium tracking-wide text-ink-faint uppercase">Value</span>
-          <VarInput bind:value={auth.apiKey.value} {onchange} placeholder="Value or {'{{'}api_key{'}}'}" class={fieldCls} />
+          <VarInput secret bind:value={auth.apiKey.value} {onchange} placeholder="Value or {'{{'}api_key{'}}'}" class={fieldCls} />
         </label>
       </div>
       <div class="flex items-center gap-2">
@@ -125,8 +125,7 @@
       <Icon name="globe" size={12} class="mt-0.5 shrink-0" />
       <span>
         Values support <span class="font-mono">{"{{vars}}"}</span> from the active environment and are
-        applied at send time. Reference secrets as variables — this config is saved with the
-        collection and shared.
+        applied at send time. Literal credentials are saved in plain text in your local collection and block Git sharing.
       </span>
     </p>
   {/if}

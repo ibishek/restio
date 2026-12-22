@@ -1,3 +1,4 @@
+import { scriptTrust } from "./scriptTrust.svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Collection, HttpRequest, HttpResponse } from "#lib/types";
 import { makeRequest } from "./types";
@@ -5,6 +6,7 @@ import { wb } from "./workbench.svelte";
 import {
   openRunner,
   closeRunner,
+  cancelRunner,
   toggleRunnerItem,
   toggleAllRunnerItems,
   moveRunnerItem,
@@ -16,12 +18,13 @@ import {
 // Mock sendRequest from #lib/ipc
 vi.mock("#lib/ipc", () => ({
   sendRequest: vi.fn(),
+  cancelRequest: vi.fn(async () => {}),
   pickFile: vi.fn(),
   saveResponseBody: vi.fn(),
   openFile: vi.fn(),
 }));
 
-import { sendRequest } from "#lib/ipc";
+import { sendRequest, cancelRequest } from "#lib/ipc";
 
 describe("Collection Runner", () => {
   const req1: HttpRequest = makeRequest("Login", "POST", "/auth/login", {
@@ -142,7 +145,10 @@ describe("Collection Runner", () => {
       } satisfies HttpResponse;
     });
 
-    await startRunner();
+    const run = startRunner();
+    expect(sendRequest).not.toHaveBeenCalled();
+    scriptTrust.review?.finish(true);
+    await run;
 
     expect(runnerState.running).toBe(false);
     expect(runnerState.results).toHaveLength(2);
@@ -184,7 +190,10 @@ describe("Collection Runner", () => {
       bodyEncoding: "utf8",
     });
 
-    await startRunner();
+    const run = startRunner();
+    expect(sendRequest).not.toHaveBeenCalled();
+    scriptTrust.review?.finish(true);
+    await run;
 
     // With stopOnFailure and first step failing (no tests, status 500), it stops after step 1
     expect(runnerState.results).toHaveLength(1);
@@ -192,5 +201,68 @@ describe("Collection Runner", () => {
 
     closeRunner();
     expect(runnerState.open).toBe(false);
+  });
+
+  it("cancels before sending and reviews changed scripts on the next run", async () => {
+    openRunner({ collectionId: "col-1", folderIds: [] });
+    const run = startRunner();
+    expect(scriptTrust.review?.scripts).toHaveLength(4);
+    scriptTrust.review?.finish(false);
+    await run;
+    expect(sendRequest).not.toHaveBeenCalled();
+    runnerState.items[0].request.testScript = 'console.log("changed")';
+    const retry = startRunner();
+    expect(scriptTrust.review?.scripts[0].source).toContain("changed");
+    scriptTrust.review?.finish(false);
+    await retry;
+    expect(sendRequest).not.toHaveBeenCalled();
+  });
+
+  it("executes only reviewed snapshots and stops on pre-request runtime errors", async () => {
+    openRunner({ collectionId: "col-1", folderIds: [] });
+    runnerState.config.stopOnFailure = true;
+    runnerState.items[0].request.preRequestScript = 'throw Error("stop before sending")';
+    const run = startRunner();
+    runnerState.items[0].request.preRequestScript = "";
+    scriptTrust.review?.finish(true);
+    await run;
+    expect(sendRequest).not.toHaveBeenCalled();
+    expect(runnerState.results[0].error).toContain("stop before sending");
+  });
+
+  it("enforces iteration, delay, and total step limits before approval", async () => {
+    openRunner({ collectionId: "col-1", folderIds: [] });
+    for (const [iterations, delayMs] of [
+      [101, 0],
+      [0, 0],
+      [1.25, 0],
+      [1, -1],
+      [1, 60001],
+    ]) {
+      Object.assign(runnerState.config, { iterations, delayMs });
+      // Each case mutates the same runner configuration.
+      // oxlint-disable-next-line no-await-in-loop
+      await startRunner();
+    }
+    runnerState.items = Array(11).fill(runnerState.items[0]);
+    Object.assign(runnerState.config, { iterations: 100, delayMs: 0 });
+    await startRunner();
+    expect(scriptTrust.review).toBeNull();
+    expect(sendRequest).not.toHaveBeenCalled();
+  });
+
+  it("cancels the running native request and ignores late results", async () => {
+    openRunner({ collectionId: "col-1", folderIds: [] });
+    const pending = Promise.withResolvers<HttpResponse>();
+    vi.mocked(sendRequest).mockReturnValueOnce(pending.promise);
+    const run = startRunner();
+    scriptTrust.review?.finish(true);
+    await vi.waitFor(() => expect(sendRequest).toHaveBeenCalledOnce());
+    cancelRunner();
+    expect(cancelRequest).toHaveBeenCalledWith(vi.mocked(sendRequest).mock.calls[0][0]);
+    pending.reject(new Error("cancelled"));
+    await run;
+    expect(runnerState.results).toHaveLength(0);
+    expect(sendRequest).toHaveBeenCalledOnce();
   });
 });
