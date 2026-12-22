@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ChoiceGroup, FieldLabel } from "#lib/components/ui/controls";
+
   import type { Snippet } from "svelte";
   import Icon from "#lib/components/ui/Icon.svelte";
   import VarInput from "./VarInput.svelte";
@@ -45,24 +47,7 @@
 
 <div class={compact ? "space-y-2" : "space-y-3"}>
   <!-- Type selector -->
-  <div role="radiogroup" aria-label="Authorization type" class="flex flex-wrap items-center gap-1">
-    {#each types as t (t.id)}
-      <button
-        role="radio"
-        aria-checked={auth.type === t.id}
-        onclick={() => setType(t.id)}
-        class="rounded-md border px-2.5 py-1 text-xs font-medium transition-colors"
-        class:border-brand={auth.type === t.id}
-        class:bg-brand={auth.type === t.id}
-        class:text-slate-950={auth.type === t.id}
-        class:border-line={auth.type !== t.id}
-        class:text-ink-muted={auth.type !== t.id}
-        class:hover:border-line-strong={auth.type !== t.id}
-      >
-        {t.label}
-      </button>
-    {/each}
-  </div>
+  <ChoiceGroup label="Authorization type" options={types} value={auth.type} onChange={setType} />
 
   {#if auth.type === "inherit"}
     {#if inheritNote}
@@ -76,57 +61,60 @@
     <p class="py-4 text-center text-sm text-ink-faint">No authorization is applied.</p>
   {:else}
     {#if auth.type === "bearer"}
-      <label class="block">
+      <FieldLabel class="block">
         <span class="mb-1 block text-11 font-medium tracking-wide text-ink-faint uppercase">Token</span>
-        <VarInput bind:value={auth.bearer.token} {onchange} placeholder="Token or {'{{'}token{'}}'}" class={fieldCls} />
-      </label>
+        <VarInput
+          bind:value={auth.bearer.token}
+          {onchange}
+          placeholder="Token or {'{{'}token{'}}'}"
+          class={fieldCls}
+        />
+      </FieldLabel>
     {:else if auth.type === "basic"}
       <div class="grid grid-cols-2 gap-3">
-        <label class="block">
+        <FieldLabel class="block">
           <span class="mb-1 block text-11 font-medium tracking-wide text-ink-faint uppercase">Username</span>
           <VarInput bind:value={auth.basic.username} {onchange} placeholder="Username" class={fieldCls} />
-        </label>
-        <label class="block">
+        </FieldLabel>
+        <FieldLabel class="block">
           <span class="mb-1 block text-11 font-medium tracking-wide text-ink-faint uppercase">Password</span>
           <VarInput bind:value={auth.basic.password} {onchange} placeholder="Password" class={fieldCls} />
-        </label>
+        </FieldLabel>
       </div>
     {:else if auth.type === "apikey"}
       <div class="grid grid-cols-2 gap-3">
-        <label class="block">
+        <FieldLabel class="block">
           <span class="mb-1 block text-11 font-medium tracking-wide text-ink-faint uppercase">Key</span>
           <VarInput bind:value={auth.apiKey.key} {onchange} placeholder="X-API-Key" class={fieldCls} />
-        </label>
-        <label class="block">
+        </FieldLabel>
+        <FieldLabel class="block">
           <span class="mb-1 block text-11 font-medium tracking-wide text-ink-faint uppercase">Value</span>
-          <VarInput bind:value={auth.apiKey.value} {onchange} placeholder="Value or {'{{'}api_key{'}}'}" class={fieldCls} />
-        </label>
+          <VarInput
+            bind:value={auth.apiKey.value}
+            {onchange}
+            placeholder="Value or {'{{'}api_key{'}}'}"
+            class={fieldCls}
+          />
+        </FieldLabel>
       </div>
       <div class="flex items-center gap-2">
         <span class="text-11 font-medium tracking-wide text-ink-faint uppercase">Add to</span>
-        {#each ["header", "query"] as loc (loc)}
-          <button
-            onclick={() => {
-              auth.apiKey.addTo = loc as "header" | "query";
-              onchange?.();
-            }}
-            class="rounded-md border px-2 py-0.5 text-xs font-medium transition-colors"
-            class:border-brand={auth.apiKey.addTo === loc}
-            class:text-brand={auth.apiKey.addTo === loc}
-            class:border-line={auth.apiKey.addTo !== loc}
-            class:text-ink-muted={auth.apiKey.addTo !== loc}
-          >
-            {loc === "header" ? "Header" : "Query param"}
-          </button>
-        {/each}
+        <ChoiceGroup
+          label="Add to"
+          bind:value={auth.apiKey.addTo}
+          onChange={onchange}
+          options={[
+            { id: "header", label: "Header" },
+            { id: "query", label: "Query param" },
+          ]}
+        />
       </div>
     {/if}
     <p class="flex items-start gap-1.5 text-11 leading-relaxed text-ink-faint">
       <Icon name="globe" size={12} class="mt-0.5 shrink-0" />
       <span>
-        Values support <span class="font-mono">{"{{vars}}"}</span> from the active environment and are
-        applied at send time. Reference secrets as variables — this config is saved with the
-        collection and shared.
+        Values support <span class="font-mono">{"{{vars}}"}</span> from the active environment and are applied at
+        send time. Reference secrets as variables — this config is saved with the collection and shared.
       </span>
     </p>
   {/if}

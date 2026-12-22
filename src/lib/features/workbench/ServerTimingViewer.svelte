@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from "#lib/components/ui/button";
   import Icon from "#lib/components/ui/Icon.svelte";
   import { summarizeServerTiming, type ServerTimingMetric } from "#lib/utils/serverTiming";
   import { humanMs } from "#lib/utils/format";
@@ -15,7 +16,12 @@
 
   // Color palette for the segmented bar and breakdown list
   const PALETTE = [
-    { bg: "bg-emerald-500", bar: "bg-emerald-500", text: "text-emerald-400", border: "border-emerald-500/20" },
+    {
+      bg: "bg-emerald-500",
+      bar: "bg-emerald-500",
+      text: "text-emerald-400",
+      border: "border-emerald-500/20",
+    },
     { bg: "bg-sky-500", bar: "bg-sky-500", text: "text-sky-400", border: "border-sky-500/20" },
     { bg: "bg-violet-500", bar: "bg-violet-500", text: "text-violet-400", border: "border-violet-500/20" },
     { bg: "bg-amber-500", bar: "bg-amber-500", text: "text-amber-400", border: "border-amber-500/20" },
@@ -76,13 +82,18 @@
         <Icon name="zap" size={14} class={summary.hasTimings ? "text-brand" : "text-ink-faint"} />
       </div>
       <div class="mt-2 flex items-baseline gap-2">
-        <span class="font-mono text-xl font-bold tabular-nums {summary.hasTimings ? 'text-brand' : 'text-ink-muted'}">
+        <span
+          class="font-mono text-xl font-bold tabular-nums {summary.hasTimings
+            ? 'text-brand'
+            : 'text-ink-muted'}"
+        >
           {summary.hasTimings ? humanMs(summary.totalServerDurationMs) : "Not reported"}
         </span>
       </div>
       <p class="mt-1 text-11 text-ink-faint">
         {#if summary.hasTimings && summary.clientRoundTripMs > 0}
-          {Math.min(100, Math.round((summary.totalServerDurationMs / summary.clientRoundTripMs) * 100))}% of total round-trip
+          {Math.min(100, Math.round((summary.totalServerDurationMs / summary.clientRoundTripMs) * 100))}% of
+          total round-trip
         {:else}
           Via Server-Timing header
         {/if}
@@ -102,7 +113,8 @@
       </div>
       <p class="mt-1 text-11 text-ink-faint">
         {#if summary.clientRoundTripMs > 0}
-          {Math.min(100, Math.round((summary.networkLatencyMs / summary.clientRoundTripMs) * 100))}% transfer, DNS & TLS
+          {Math.min(100, Math.round((summary.networkLatencyMs / summary.clientRoundTripMs) * 100))}% transfer,
+          DNS & TLS
         {:else}
           Transfer overhead
         {/if}
@@ -159,9 +171,7 @@
     <div class="rounded-lg border border-line bg-panel p-4 shadow-sm space-y-3">
       <div class="flex items-center gap-2 border-b border-line pb-2.5">
         <Icon name="clock" size={14} class="text-ink-muted" />
-        <h4 class="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-          Metric Details
-        </h4>
+        <h4 class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Metric Details</h4>
       </div>
 
       <div class="divide-y divide-line/60">
@@ -202,9 +212,7 @@
       <!-- Flags and Events (if any) -->
       {#if flagMetrics.length > 0}
         <div class="border-t border-line pt-3 mt-3 space-y-2">
-          <h5 class="text-11 font-semibold uppercase tracking-wider text-ink-faint">
-            Flags & Status Events
-          </h5>
+          <h5 class="text-11 font-semibold uppercase tracking-wider text-ink-faint">Flags & Status Events</h5>
           <div class="flex flex-wrap gap-2">
             {#each flagMetrics as flag (flag.name)}
               <span
@@ -230,27 +238,32 @@
       <div>
         <h4 class="text-sm font-semibold text-ink">No Server-Timing Header Found</h4>
         <p class="mx-auto mt-1 max-w-md text-xs text-ink-muted">
-          The server did not return a <code class="rounded bg-panel-2 px-1 py-0.5 font-mono text-sky-400">Server-Timing</code> header.
-          You can measure database queries, cache lookups, and handlers by returning it from your API.
+          The server did not return a <code class="rounded bg-panel-2 px-1 py-0.5 font-mono text-sky-400"
+            >Server-Timing</code
+          > header. You can measure database queries, cache lookups, and handlers by returning it from your API.
         </p>
       </div>
 
       <!-- Example Header Snippet -->
       <div class="mx-auto max-w-lg rounded-md border border-line bg-canvas p-3 text-left">
         <div class="flex items-center justify-between pb-1.5 border-b border-line/60">
-          <span class="text-10 font-semibold uppercase tracking-wider text-ink-faint">
-            Header Example
-          </span>
-          <button
-            type="button"
+          <span class="text-10 font-semibold uppercase tracking-wider text-ink-faint"> Header Example </span>
+          <Button
+            variant="ghost"
+            size="compact"
             onclick={copyExample}
             class="flex items-center gap-1 text-11 text-ink-muted hover:text-ink transition-colors"
           >
-            <Icon name={copiedSnippet ? "check" : "copy"} size={12} class={copiedSnippet ? "text-brand" : ""} />
+            <Icon
+              name={copiedSnippet ? "check" : "copy"}
+              size={12}
+              class={copiedSnippet ? "text-brand" : ""}
+            />
             <span>{copiedSnippet ? "Copied" : "Copy"}</span>
-          </button>
+          </Button>
         </div>
-        <pre class="mt-2 overflow-x-auto font-mono text-11 text-brand leading-relaxed select-all">{exampleHeader}</pre>
+        <pre
+          class="mt-2 overflow-x-auto font-mono text-11 text-brand leading-relaxed select-all">{exampleHeader}</pre>
       </div>
     </div>
   {/if}

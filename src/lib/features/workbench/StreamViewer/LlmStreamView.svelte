@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from "#lib/components/ui/button";
   import Icon from "#lib/components/ui/Icon.svelte";
   import type { Tab } from "../stores/types";
 
@@ -48,7 +49,9 @@
 
 <div class="relative flex h-full flex-col overflow-hidden bg-surface-base font-sans">
   <!-- Sub-bar with word/char counts and quick actions -->
-  <div class="flex items-center justify-between border-b border-border-subtle bg-surface-subtle/50 px-4 py-2 text-xs text-ink-muted">
+  <div
+    class="flex items-center justify-between border-b border-border-subtle bg-surface-subtle/50 px-4 py-2 text-xs text-ink-muted"
+  >
     <div class="flex items-center gap-3">
       <span>{wordsCount} words</span>
       <span>·</span>
@@ -58,15 +61,16 @@
     </div>
 
     <div class="flex items-center gap-2">
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="compact"
         onclick={copyText}
         disabled={!text}
         class="flex items-center gap-1 rounded px-2 py-1 text-xs text-ink-muted hover:bg-surface-elevated hover:text-ink disabled:opacity-40 transition-colors"
       >
         <Icon name={copied ? "check" : "copy"} size={13} class={copied ? "text-emerald-400" : ""} />
         <span>{copied ? "Copied" : "Copy text"}</span>
-      </button>
+      </Button>
     </div>
   </div>
 
@@ -82,9 +86,7 @@
         <span>Waiting for first token...</span>
       </div>
     {:else if !text && !isStreaming}
-      <div class="flex h-full items-center justify-center text-ink-faint">
-        No stream output captured yet.
-      </div>
+      <div class="flex h-full items-center justify-center text-ink-faint">No stream output captured yet.</div>
     {:else}
       <div class="whitespace-pre-wrap break-words">
         {text}
@@ -96,13 +98,9 @@
 
     <!-- Floating "Jump to bottom" button when user scrolled up -->
     {#if userScrolledUp}
-      <button
-        type="button"
-        onclick={scrollToBottom}
-        class="absolute bottom-4 right-4 flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-elevated px-3 py-1.5 text-xs font-medium text-ink shadow-lg hover:border-accent hover:text-accent transition-all"
-      >
+      <Button variant="outline" size="sm" onclick={scrollToBottom} class="absolute bottom-4 right-4 text-xs">
         <span>↓ Latest tokens</span>
-      </button>
+      </Button>
     {/if}
   </div>
 </div>
