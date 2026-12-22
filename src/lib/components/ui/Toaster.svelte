@@ -1,12 +1,12 @@
 <script lang="ts">
+  import { Button } from "#lib/components/ui/button";
   import { fly, fade } from "svelte/transition";
   import { browser } from "$app/env";
   import Icon from "./Icon.svelte";
   import { toasts, dismissToast, type ToastKind } from "./toasts.svelte";
 
   // Honour reduced-motion: skip the slide/fade entirely when requested.
-  const reduced =
-    browser && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
+  const reduced = browser && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
 
   const kinds: Record<ToastKind, { icon: "check" | "alert-triangle" | "info"; accent: string }> = {
     success: { icon: "check", accent: "text-brand" },
@@ -38,13 +38,15 @@
           <p class="mt-0.5 text-11 break-words text-ink-muted">{t.detail}</p>
         {/if}
       </div>
-      <button
+      <Button
+        variant="ghost"
+        size="icon-xs"
         onclick={() => dismissToast(t.id)}
         aria-label="Dismiss notification"
-        class="-mt-0.5 -mr-0.5 grid size-6 shrink-0 place-items-center rounded text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink"
+        class="text-ink-faint"
       >
         <Icon name="x" size={14} />
-      </button>
+      </Button>
     </div>
   {/each}
 </div>
