@@ -791,9 +791,9 @@ rio.setEnv("fakePhone", faker.phone.number());
       {:else if tab.reqTab === "auth"}
         <AuthEditor bind:auth={tab.request.auth} allowInherit {inheritNote} />
       {:else if tab.reqTab === "scripts"}
-        <div class="flex flex-col gap-3">
+        <div class="flex h-full min-w-0 flex-col gap-3 [container-type:size]">
           <!-- Sub-tabs: Pre-request vs Tests -->
-          <div class="flex items-center justify-between border-b border-line pb-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
             <ChoiceGroup
               label="Script type"
               bind:value={scriptSubTab}
@@ -827,7 +827,7 @@ rio.setEnv("fakePhone", faker.phone.number());
           </div>
 
           <!-- Script description hint -->
-          <p class="text-xs text-ink-faint">
+          <p class="text-xs leading-5 wrap-anywhere text-ink-muted [@container(height<20rem)]:hidden">
             {#if scriptSubTab === "prerequest"}
               Executes JavaScript before send. Generate fake data using <code
                 class="rounded bg-panel-2 px-1 py-0.5 font-mono text-11 text-ink">faker.*</code
@@ -848,9 +848,9 @@ rio.setEnv("fakePhone", faker.phone.number());
           </p>
 
           <!-- Editor and Snippets grid -->
-          <div class="grid grid-cols-1 gap-4 lg:grid-cols-4">
+          <div class="grid min-h-0 flex-1 grid-cols-1 grid-rows-[3fr_2fr] gap-3 @min-[36rem]:grid-cols-[minmax(0,1fr)_14rem] @min-[36rem]:grid-rows-1">
             <!-- Main script editor -->
-            <div class="lg:col-span-3">
+            <div class="min-h-0 min-w-0">
               {#if scriptSubTab === "prerequest"}
                 <TextArea
                   bind:value={
@@ -858,32 +858,32 @@ rio.setEnv("fakePhone", faker.phone.number());
                   }
                   spellcheck="false"
                   placeholder={'// Pre-request Script\n// Generate fake data payload using faker:\n// rio.request.body = JSON.stringify({\n//   name: faker.person.fullName(),\n//   email: faker.internet.email()\n// }, null, 2);\n// Or set variables: rio.setEnv("randomName", faker.person.fullName());'}
-                  class="h-72 w-full resize-y"
+                  class="block h-full w-full text-xs leading-5 font-normal"
                 ></TextArea>
               {:else}
                 <TextArea
                   bind:value={() => tab.request.testScript ?? "", (v) => (tab.request.testScript = v)}
                   spellcheck="false"
                   placeholder={'// Post-response / Tests Script\nrio.test("Status code is 200", function () {\n    rio.response.to.have.status(200);\n});\n\n// Extract tokens or values:\n// const data = rio.response.json();\n// rio.environment.set("auth_token", data.token);'}
-                  class="h-72 w-full resize-y"
+                  class="block h-full w-full text-xs leading-5 font-normal"
                 ></TextArea>
               {/if}
             </div>
 
             <!-- Snippets palette -->
-            <div class="rounded-lg border border-line bg-panel p-3">
-              <h4 class="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">Snippets</h4>
-              <div class="flex flex-col gap-1.5">
+            <div class="flex min-h-0 min-w-0 flex-col rounded-lg border border-line bg-panel p-2">
+              <h4 class="mb-1.5 px-1 text-xs font-medium text-ink-muted">Snippets</h4>
+              <div class="grid min-h-0 auto-rows-min grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-1.5 overflow-y-auto">
                 {#each scriptSubTab === "prerequest" ? PRE_REQUEST_SNIPPETS : TEST_SNIPPETS as snippet (snippet.name)}
                   <Button
                     variant="outline"
                     size="row"
                     onclick={() => insertSnippet(snippet.code)}
                     title={snippet.description}
-                    class="group flex flex-col items-start rounded-md border border-line/60 bg-panel-2/40 p-2 text-left transition-colors hover:border-brand/50 hover:bg-panel-2"
+                    class="group flex w-full min-w-0 flex-col items-stretch gap-0.5 whitespace-normal wrap-anywhere font-normal rounded-md border border-line/60 bg-panel-2/40 p-2 text-left transition-colors hover:border-brand/50 hover:bg-panel-2"
                   >
-                    <span class="text-xs font-medium text-ink group-hover:text-brand">{snippet.name}</span>
-                    <span class="line-clamp-1 text-10 text-ink-faint">{snippet.description}</span>
+                    <span class="text-xs leading-4 text-ink group-hover:text-brand">{snippet.name}</span>
+                    <span class="text-11 leading-4 text-ink-muted">{snippet.description}</span>
                   </Button>
                 {/each}
               </div>

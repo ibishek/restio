@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { gridInputClass } from "#lib/components/ui/fields";
+  import { requestInputClass } from "#lib/components/ui/fields";
   import { Checkbox, DialogTitle, Input, Modal } from "#lib/components/ui/controls";
   import { Button } from "#lib/components/ui/button";
   import Icon from "#lib/components/ui/Icon.svelte";
@@ -64,7 +64,7 @@
     <aside class="flex w-56 shrink-0 flex-col border-r border-line bg-canvas/40">
       <div class="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3">
         <Icon name="globe" size={15} class="text-ink-muted" />
-        <DialogTitle id="env-editor-title" class="text-sm font-semibold">Environments</DialogTitle>
+        <DialogTitle id="env-editor-title" class="dialog-title">Environments</DialogTitle>
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto p-2">
         {#each wb.environments as env (env.id)}
@@ -73,7 +73,7 @@
             size="row"
             onclick={() => (editingId = env.id)}
             class={[
-              "group px-2 py-2 text-left text-sm transition-colors",
+              "group px-2 py-2 text-left text-xs font-normal transition-colors",
               {
                 "bg-panel-2": editingId === env.id,
                 "text-ink": editingId === env.id,
@@ -98,7 +98,7 @@
           variant="ghost"
           size="compact"
           onclick={addEnvironment}
-          class="flex min-w-0 flex-1 shrink justify-start items-center gap-1.5 px-3 text-sm font-medium whitespace-nowrap text-ink-muted transition-colors hover:text-brand"
+          class="flex min-w-0 flex-1 shrink justify-start items-center gap-1.5 px-3 text-xs font-normal whitespace-nowrap text-ink-muted transition-colors hover:text-brand"
         >
           <Icon name="plus" size={15} class="shrink-0" />
           New environment
@@ -124,7 +124,7 @@
             bind:value={editing.name}
             onchange={saveEnvironmentVars}
             aria-label="Environment name"
-            class="min-w-0 flex-1 bg-transparent text-sm font-semibold text-ink outline-none placeholder:text-ink-faint"
+            class="min-w-0 flex-1 bg-transparent text-xs font-normal text-ink-muted outline-none placeholder:text-ink-faint"
             placeholder="Environment name"
           />
           <Button
@@ -147,7 +147,7 @@
             <Icon name="trash" size={14} />
           </Button>
         {:else}
-          <span class="flex-1 text-sm text-ink-muted">No environment selected</span>
+          <span class="flex-1 text-xs text-ink-muted">No environment selected</span>
         {/if}
         <Button variant="ghost" size="icon-sm" onclick={close} aria-label="Close" class="text-ink-faint">
           <Icon name="x" size={16} />
@@ -165,7 +165,7 @@
           </p>
           <div class="overflow-hidden rounded-lg border border-line">
             <div
-              class="grid grid-kv items-stretch border-b border-line bg-panel-2/50 text-11 font-medium tracking-wide text-ink-faint uppercase"
+              class="grid grid-kv items-stretch border-b border-line bg-panel-2/50 text-11 tracking-wide text-ink-faint uppercase"
             >
               <span></span>
               <span class="border-l border-line px-2.5 py-1.5">Variable</span>
@@ -188,7 +188,7 @@
                   onchange={saveEnvironmentVars}
                   placeholder="base_url"
                   spellcheck="false"
-                  class={gridInputClass}
+                  class={requestInputClass}
                 />
                 <Input
                   bind:value={row.value}
@@ -196,7 +196,7 @@
                   onchange={saveEnvironmentVars}
                   placeholder="https://api.example.com"
                   spellcheck="false"
-                  class={gridInputClass}
+                  class={requestInputClass}
                 />
                 <div class="flex items-center justify-center border-l border-line">
                   <Button
@@ -227,7 +227,7 @@
         {:else}
           <div class="flex flex-col items-center gap-2 py-12 text-center">
             <Icon name="globe" size={22} class="text-ink-faint" />
-            <p class="text-sm text-ink-muted">Create an environment to add variables.</p>
+            <p class="text-xs text-ink-muted">Create an environment to add variables.</p>
           </div>
         {/if}
       </div>
