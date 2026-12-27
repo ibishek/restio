@@ -71,7 +71,7 @@
     <!-- Header -->
     <div class="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3">
       <Icon name="code" size={15} class="text-ink-muted" />
-      <DialogTitle id="code-dialog-title" class="text-sm font-semibold">Generate code</DialogTitle>
+      <DialogTitle id="code-dialog-title" class="dialog-title">Generate code</DialogTitle>
       <span class="text-11 text-ink-faint">· {activeLabel}</span>
       <CopyButton class="ml-auto" text={snippet} />
       <Button variant="ghost" size="icon-sm" onclick={close} aria-label="Close" class="text-ink-faint">
@@ -94,14 +94,14 @@
               type="text"
               placeholder="Search language…"
               spellcheck="false"
-              class="w-full rounded-md border border-line bg-panel-2/70 py-1.5 pr-2 pl-7 text-13 text-ink placeholder:text-ink-faint focus:border-brand/60 focus:outline-none"
+              class="w-full rounded-md border border-line bg-panel-2/70 py-1.5 pr-2 pl-7 text-xs text-ink placeholder:text-ink-faint focus:border-brand/60 focus:outline-none"
             />
           </div>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           {#each groups as group (group.lang)}
             <div class="mb-1">
-              <p class="px-2 py-1 text-10 font-semibold tracking-wide text-ink-faint uppercase">
+              <p class="px-2 py-1 text-10 font-medium tracking-wide text-ink-faint uppercase">
                 {group.lang}
               </p>
               {#each group.items as t (t.id)}
@@ -110,7 +110,7 @@
                   size="row"
                   onclick={() => (target = t.id)}
                   class={[
-                    "px-2 py-1.5 text-left text-13 transition-colors",
+                    "px-2 py-1.5 text-left text-xs font-normal transition-colors",
                     {
                       "bg-panel-2": target === t.id,
                       "text-ink": target === t.id,

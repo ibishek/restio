@@ -35,9 +35,9 @@
       escapeKeydownBehavior={dismissible ? "close" : "ignore"}
       interactOutsideBehavior={dismissible ? "close" : "ignore"}
       class={cn(
-        "fixed left-1/2 w-[calc(100%-2rem)] -translate-x-1/2 overflow-hidden rounded-xl border border-line bg-panel shadow-2xl shadow-black/50",
+        "modal-panel fixed inset-x-0 mx-auto w-[calc(100%-2rem)] overflow-hidden rounded-xl border border-line bg-panel font-sans text-xs leading-5 font-normal text-ink shadow-2xl shadow-black/50",
         layer,
-        top ? "top-[10vh]" : "top-1/2 -translate-y-1/2",
+        top ? "top-[10vh]" : "inset-y-0 my-auto",
         cls,
       )}
     >

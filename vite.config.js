@@ -21,38 +21,57 @@ const devDirectives = Object.fromEntries(
 );
 devDirectives["connect-src"].push(host ? `ws://${host}:1421` : "ws://localhost:1420");
 
+// The API and Faker run entirely inside QuickJS. Only source text enters the worker.
+const scriptApi = JSON.stringify(
+  buildSync({
+    entryPoints: ["src/lib/utils/scriptGuest.ts"],
+    tsconfigRaw: {},
+    bundle: true,
+    write: false,
+    format: "iife",
+    globalName: "RestioGuest",
+    target: "es2022",
+    minify: true,
+    charset: "utf8",
+  }).outputFiles[0].text,
+);
+
 export default defineConfig(async ({ command }) => ({
   define: {
-    // The API and Faker run entirely inside QuickJS. Only source text enters the worker.
-    __SCRIPT_API__: JSON.stringify(
-      buildSync({
-        entryPoints: ["src/lib/utils/scriptGuest.ts"],
-        tsconfigRaw: {},
-        bundle: true,
-        write: false,
-        format: "iife",
-        globalName: "RestioGuest",
-        target: "es2022",
-        minify: true,
-        charset: "utf8",
-      }).outputFiles[0].text,
-    ),
+    __SCRIPT_API__: scriptApi,
     __APP_VERSION__: JSON.stringify(appVersion),
   },
   plugins: [
     {
-      name: "restio-worker-csp",
+      name: "restio-script-worker",
       /** @param {import("vite").ViteDevServer} server */
       configureServer(server) {
+        // WebKitGTK fails to load the dev worker's module imports. Serve a
+        // self-contained worker with the same isolation as the desktop build.
+        const entry = "src/lib/utils/script.worker.ts";
+        let worker;
+        server.watcher.on("change", (file) => {
+          if (file.endsWith(".ts")) worker = undefined;
+        });
         server.middlewares.use((req, res, next) => {
-          // Development workers import their dependencies from the Vite server.
-          if (req.url?.split("?")[0] === "/src/lib/utils/script.worker.ts") {
-            res.setHeader(
-              "Content-Security-Policy",
-              "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'",
-            );
-          }
-          next();
+          if (req.url?.split("?")[0] !== `/${entry}`) return next();
+          worker ??= buildSync({
+            entryPoints: [entry],
+            tsconfigRaw: {},
+            bundle: true,
+            write: false,
+            format: "iife",
+            target: "es2022",
+            // Only QuickJS's unused Node branch references the filesystem.
+            external: ["fs"],
+            define: { __SCRIPT_API__: scriptApi },
+          }).outputFiles[0].contents;
+          res.setHeader("Content-Type", "text/javascript");
+          res.setHeader(
+            "Content-Security-Policy",
+            "default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'",
+          );
+          res.end(worker);
         });
       },
     },

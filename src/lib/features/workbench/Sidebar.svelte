@@ -305,10 +305,10 @@
     {/if}
   </div>
 
-  <div class="px-3 pb-3">
+  <div class="px-3 pb-2">
     <div class="relative">
-      <span class="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-faint">
-        <Icon name="search" size={14} />
+      <span class="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-ink-faint">
+        <Icon name="search" size={12} />
       </span>
       <Input
         bind:ref={searchInput}
@@ -316,7 +316,7 @@
         type="search"
         aria-label={view === "collections" ? "Search requests" : "Search history"}
         placeholder={view === "collections" ? "Search requests" : "Search history"}
-        class="w-full rounded-md border border-border bg-background py-1.5 pr-2 pl-8 text-13 text-ink placeholder:text-ink-faint focus:border-brand/60 focus:outline-none"
+        class="block h-7 w-full rounded-md border border-border bg-background pr-2 pl-7 text-xs leading-5 font-normal text-ink placeholder:text-ink-faint focus:border-brand/60 focus:outline-none"
       />
     </div>
   </div>

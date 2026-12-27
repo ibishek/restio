@@ -1,6 +1,6 @@
 {
   "name": "restio",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "",
   "license": "MIT",
   "type": "module",
@@ -40,6 +40,8 @@
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
     "@jitl/quickjs-singlefile-cjs-release-sync": "^0.32.0",
     "@lucide/svelte": "^1.76.0",
     "@tailwindcss/vite": "^4.3.5",
@@ -63,7 +65,7 @@
     "oxlint": "^1.94.0",
     "svelte": "^5.58.0",
     "svelte-check": "^4.7.8",
-    "tailwind-variants": "^3.3.0",
+    "tailwind-variants": "^4.1.0",
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
