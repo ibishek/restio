@@ -3118,7 +3118,7 @@ dependencies = [
 
 [[package]]
 name = "restio"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "base64 0.23.1",
  "cookie",
