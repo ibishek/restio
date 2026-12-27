@@ -58,7 +58,7 @@
           <Icon name={runnerState.isCollection ? "layers" : "folder"} size={16} />
         </span>
         <div>
-          <h2 class="text-sm font-semibold text-ink">
+          <h2 class="dialog-title">
             Runner — {runnerState.containerName}
           </h2>
           <p class="text-11 text-ink-faint">Automated multi-request execution & test suite</p>
@@ -100,7 +100,7 @@
           <div class="grid grid-cols-1 gap-4 rounded-xl border border-line bg-panel-2/30 p-4 sm:grid-cols-3">
             <!-- Environment picker -->
             <div>
-              <FieldLabel for="runner-env" class="block text-xs font-medium text-ink-muted"
+              <FieldLabel for="runner-env" class="block text-xs text-ink-muted"
                 >Environment</FieldLabel
               >
               <Select
@@ -118,7 +118,7 @@
 
             <!-- Iterations -->
             <div>
-              <FieldLabel for="runner-iterations" class="block text-xs font-medium text-ink-muted"
+              <FieldLabel for="runner-iterations" class="block text-xs text-ink-muted"
                 >Iterations</FieldLabel
               >
               <Input
@@ -134,7 +134,7 @@
 
             <!-- Delay (ms) -->
             <div>
-              <FieldLabel for="runner-delay" class="block text-xs font-medium text-ink-muted"
+              <FieldLabel for="runner-delay" class="block text-xs text-ink-muted"
                 >Delay between calls (ms)</FieldLabel
               >
               <Input
@@ -168,9 +168,9 @@
           <div class="space-y-2">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2">
-                <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Execution Queue</h3>
+                <h3 class="text-xs font-medium uppercase tracking-wide text-ink-muted">Execution Queue</h3>
                 <span
-                  class="rounded-full bg-panel-2 px-2 py-0.5 text-10 font-medium tabular-nums text-ink-muted"
+                  class="rounded-full bg-panel-2 px-2 py-0.5 text-10 tabular-nums text-ink-muted"
                 >
                   {enabledItems.length} of {runnerState.items.length} selected
                 </span>
@@ -239,13 +239,13 @@
                       />
 
                       <!-- Method badge -->
-                      <span class="w-14 font-mono text-xs font-bold {methodColor(item.request.method)}">
+                      <span class="w-14 font-mono text-xs font-medium {methodColor(item.request.method)}">
                         {item.request.method}
                       </span>
 
                       <!-- Name and URL -->
                       <div class="min-w-0 flex-1 truncate">
-                        <span class="text-xs font-medium text-ink"
+                        <span class="text-xs text-ink"
                           >{item.request.name || "Untitled Request"}</span
                         >
                         <span class="ml-2 font-mono text-11 text-ink-faint break-all">
@@ -257,7 +257,7 @@
                       <div class="flex items-center gap-1.5 shrink-0 text-10">
                         {#if item.request.preRequestScript?.trim()}
                           <span
-                            class="rounded bg-sky-500/10 px-1.5 py-0.5 font-medium text-sky-400"
+                            class="rounded bg-sky-500/10 px-1.5 py-0.5 text-sky-400"
                             title="Pre-request script configured"
                           >
                             pre
@@ -265,7 +265,7 @@
                         {/if}
                         {#if item.request.testScript?.trim()}
                           <span
-                            class="rounded bg-emerald-500/10 px-1.5 py-0.5 font-medium text-emerald-400"
+                            class="rounded bg-emerald-500/10 px-1.5 py-0.5 text-emerald-400"
                             title="Test script configured"
                           >
                             test
@@ -284,7 +284,7 @@
         <div class="space-y-4 p-5">
           <!-- Progress Bar -->
           <div class="space-y-1.5">
-            <div class="flex items-center justify-between text-xs font-medium">
+            <div class="flex items-center justify-between text-xs">
               <div class="flex items-center gap-2">
                 {#if runnerState.running}
                   <span class="size-3 animate-spin rounded-full border-2 border-brand/30 border-t-brand"
@@ -324,8 +324,8 @@
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <!-- Requests Card -->
             <div class="rounded-lg border border-line bg-panel-2/40 p-3">
-              <span class="text-10 font-semibold uppercase tracking-wide text-ink-faint">Requests Run</span>
-              <p class="mt-1 font-mono text-base font-bold text-ink">
+              <span class="text-10 font-medium uppercase tracking-wide text-ink-faint">Requests Run</span>
+              <p class="mt-1 font-mono text-base font-medium text-ink">
                 {summary.completedRequests}
                 <span class="text-xs font-normal text-ink-muted">/ {totalStepsExpected}</span>
               </p>
@@ -333,8 +333,8 @@
 
             <!-- Tests Card -->
             <div class="rounded-lg border border-line bg-panel-2/40 p-3">
-              <span class="text-10 font-semibold uppercase tracking-wide text-ink-faint">Tests Result</span>
-              <p class="mt-1 font-mono text-base font-bold">
+              <span class="text-10 font-medium uppercase tracking-wide text-ink-faint">Tests Result</span>
+              <p class="mt-1 font-mono text-base font-medium">
                 <span class="text-emerald-400">{summary.passedTests} passed</span>
                 {#if summary.failedTests > 0}
                   <span class="text-rose-400 text-xs font-normal ml-1">/ {summary.failedTests} failed</span>
@@ -344,16 +344,16 @@
 
             <!-- Total Duration Card -->
             <div class="rounded-lg border border-line bg-panel-2/40 p-3">
-              <span class="text-10 font-semibold uppercase tracking-wide text-ink-faint">Total Duration</span>
-              <p class="mt-1 font-mono text-base font-bold text-ink">
+              <span class="text-10 font-medium uppercase tracking-wide text-ink-faint">Total Duration</span>
+              <p class="mt-1 font-mono text-base font-medium text-ink">
                 {humanMs(summary.totalDurationMs)}
               </p>
             </div>
 
             <!-- Avg Latency Card -->
             <div class="rounded-lg border border-line bg-panel-2/40 p-3">
-              <span class="text-10 font-semibold uppercase tracking-wide text-ink-faint">Avg Latency</span>
-              <p class="mt-1 font-mono text-base font-bold text-ink">
+              <span class="text-10 font-medium uppercase tracking-wide text-ink-faint">Avg Latency</span>
+              <p class="mt-1 font-mono text-base font-medium text-ink">
                 {summary.avgTimeMs} <span class="text-xs font-normal text-ink-muted">ms</span>
               </p>
             </div>
@@ -361,7 +361,7 @@
 
           <!-- Execution Steps Feed -->
           <div class="space-y-2">
-            <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            <h3 class="text-xs font-medium uppercase tracking-wide text-ink-muted">
               Run Steps ({runnerState.results.length})
             </h3>
 
@@ -378,11 +378,11 @@
                       variant="row"
                       size="row"
                       onclick={() => toggleAccordion(step.stepIndex)}
-                      class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-xs transition-colors"
+                      class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-xs font-normal transition-colors"
                     >
                       <!-- Status Icon -->
                       <span
-                        class="grid size-5 shrink-0 place-items-center rounded-full text-10 font-bold {step.passed
+                        class="grid size-5 shrink-0 place-items-center rounded-full text-10 font-medium {step.passed
                           ? 'bg-emerald-500/20 text-emerald-400'
                           : 'bg-rose-500/20 text-rose-400'}"
                       >
@@ -398,24 +398,24 @@
                       </span>
 
                       <!-- Method -->
-                      <span class="w-14 font-mono font-bold {methodColor(step.method)}">
+                      <span class="w-14 font-mono font-medium {methodColor(step.method)}">
                         {step.method}
                       </span>
 
                       <!-- Request name and URL -->
                       <div class="min-w-0 flex-1 truncate">
-                        <span class="font-medium text-ink">{step.requestName}</span>
+                        <span class="text-ink">{step.requestName}</span>
                         <span class="ml-2 font-mono text-11 text-ink-faint break-all">{step.url}</span>
                       </div>
 
                       <!-- Status badge -->
                       {#if step.status}
-                        <span class="font-mono font-semibold {statusTone(step.status)}">
+                        <span class="font-mono font-medium {statusTone(step.status)}">
                           {step.status}
                           {step.statusText}
                         </span>
                       {:else if step.error}
-                        <span class="font-mono font-semibold text-danger">Error</span>
+                        <span class="font-mono font-medium text-danger">Error</span>
                       {/if}
 
                       <!-- Latency -->
@@ -430,7 +430,7 @@
                         {@const passedTests = step.testResults.filter((t) => t.passed).length}
                         {@const totalTests = step.testResults.length}
                         <span
-                          class="rounded-full px-2 py-0.5 text-10 font-semibold tabular-nums {passedTests ===
+                          class="rounded-full px-2 py-0.5 text-10 font-medium tabular-nums {passedTests ===
                           totalTests
                             ? 'bg-emerald-500/15 text-emerald-400'
                             : 'bg-rose-500/15 text-rose-400'}"
@@ -464,7 +464,7 @@
                         <!-- Test assertions -->
                         {#if step.testResults.length > 0}
                           <div class="space-y-1.5">
-                            <span class="text-10 font-semibold uppercase tracking-wide text-ink-faint">
+                            <span class="text-10 font-medium uppercase tracking-wide text-ink-faint">
                               Test Assertions ({step.testResults.length})
                             </span>
                             {#each step.testResults as t}
@@ -475,7 +475,7 @@
                                   <Icon name="x" size={13} class="mt-0.5 shrink-0 text-rose-400" />
                                 {/if}
                                 <div class="min-w-0 flex-1">
-                                  <span class={t.passed ? "text-ink" : "text-rose-300 font-medium"}>
+                                  <span class={t.passed ? "text-ink" : "text-rose-300"}>
                                     {t.name}
                                   </span>
                                   {#if !t.passed && t.error}
@@ -491,7 +491,7 @@
                         <!-- Console logs -->
                         {#if step.logs.length > 0}
                           <div class="space-y-1">
-                            <span class="text-10 font-semibold uppercase tracking-wide text-ink-faint"
+                            <span class="text-10 font-medium uppercase tracking-wide text-ink-faint"
                               >Console Logs</span
                             >
                             <div

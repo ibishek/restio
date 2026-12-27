@@ -141,14 +141,14 @@
   <Modal
     onclose={close}
     label="Cookie manager"
-    class="flex h-[80vh] max-w-4xl flex-col animate-in fade-in zoom-in-95 duration-100"
+    class="flex h-[80vh] max-w-4xl flex-col"
   >
     <!-- Dialog Header -->
     <div class="flex items-center justify-between border-b border-line px-5 py-3.5 bg-panel-2">
       <div class="flex items-center gap-2.5">
         <span class="text-base">🍪</span>
         <div>
-          <h2 class="text-sm font-semibold text-ink">Cookie Jar & Session Manager</h2>
+          <h2 class="dialog-title">Cookie Jar & Session Manager</h2>
           <p class="text-xs text-ink-faint">
             Persisted per-workspace in SQLite. Automatically matches outbound domain requests.
           </p>
@@ -177,7 +177,7 @@
       <!-- Domains Sidebar -->
       <div class="w-56 shrink-0 flex flex-col bg-panel-2/50 overflow-y-auto p-3 space-y-1">
         <div
-          class="flex items-center justify-between px-2 py-1 text-10 font-semibold uppercase tracking-wider text-ink-faint"
+          class="flex items-center justify-between px-2 py-1 text-10 font-medium uppercase tracking-wider text-ink-faint"
         >
           <span>Domains ({domains.length})</span>
           <Button
@@ -198,7 +198,7 @@
             variant="row"
             size="row"
             onclick={() => (selectedDomain = null)}
-            class="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs font-medium text-left transition-colors {selectedDomain ===
+            class="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs font-normal text-left transition-colors {selectedDomain ===
             null
               ? 'bg-brand/15 text-brand'
               : 'text-ink hover:bg-hover'}"
@@ -214,7 +214,7 @@
               variant="row"
               size="row"
               onclick={() => (selectedDomain = dom)}
-              class="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs font-medium text-left transition-colors {selectedDomain ===
+              class="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs font-normal text-left transition-colors {selectedDomain ===
               dom
                 ? 'bg-brand/15 text-brand'
                 : 'text-ink hover:bg-hover'}"
@@ -233,7 +233,7 @@
         <!-- Main top bar -->
         <div class="flex items-center justify-between border-b border-line px-4 py-2.5 bg-panel-2/30 gap-3">
           <div class="flex items-center gap-2">
-            <span class="text-xs font-semibold text-ink font-mono">
+            <span class="text-xs font-medium text-ink font-mono">
               {selectedDomain ? selectedDomain : "All Domains"}
             </span>
             <span class="text-xs text-ink-faint">
@@ -268,7 +268,7 @@
         {#if addingCookie}
           <div class="border-b border-line bg-panel-2/40 p-4 space-y-3">
             <div class="flex items-center justify-between">
-              <h3 class="text-xs font-semibold text-ink">Add Cookie</h3>
+              <h3 class="text-xs font-medium text-ink">Add Cookie</h3>
               <Button
                 variant="ghost"
                 size="compact"
@@ -280,7 +280,7 @@
             </div>
             <div class="grid grid-cols-2 gap-3 text-xs">
               <div>
-                <FieldLabel for="c-name" class="block font-medium text-ink-faint mb-1">Name</FieldLabel>
+                <FieldLabel for="c-name" class="block text-ink-faint mb-1">Name</FieldLabel>
                 <Input
                   id="c-name"
                   type="text"
@@ -291,7 +291,7 @@
                 />
               </div>
               <div>
-                <FieldLabel for="c-val" class="block font-medium text-ink-faint mb-1">Value</FieldLabel>
+                <FieldLabel for="c-val" class="block text-ink-faint mb-1">Value</FieldLabel>
                 <Input
                   id="c-val"
                   type="text"
@@ -302,7 +302,7 @@
                 />
               </div>
               <div>
-                <FieldLabel for="c-dom" class="block font-medium text-ink-faint mb-1">Domain</FieldLabel>
+                <FieldLabel for="c-dom" class="block text-ink-faint mb-1">Domain</FieldLabel>
                 <Input
                   id="c-dom"
                   type="text"
@@ -313,7 +313,7 @@
                 />
               </div>
               <div>
-                <FieldLabel for="c-path" class="block font-medium text-ink-faint mb-1">Path</FieldLabel>
+                <FieldLabel for="c-path" class="block text-ink-faint mb-1">Path</FieldLabel>
                 <Input
                   id="c-path"
                   type="text"
@@ -367,7 +367,7 @@
           {#if displayedCookies.length === 0}
             <div class="flex flex-col items-center justify-center py-16 text-center">
               <span class="text-2xl mb-1">🍪</span>
-              <p class="text-xs font-medium text-ink">No cookies found</p>
+              <p class="text-xs text-ink">No cookies found</p>
               <p class="mt-0.5 text-xs text-ink-faint">
                 {cookies.length === 0
                   ? "Send a request that sets a cookie or click + Add Cookie above."
@@ -376,20 +376,20 @@
             </div>
           {:else}
             <table class="w-full text-left text-xs">
-              <thead class="sticky top-0 z-10 border-b border-line bg-panel-2 font-medium text-ink-muted">
+              <thead class="sticky top-0 z-10 border-b border-line bg-panel-2 text-ink-muted">
                 <tr>
-                  <th class="px-4 py-2">Name</th>
-                  <th class="px-4 py-2">Value</th>
-                  <th class="px-4 py-2">Domain</th>
-                  <th class="px-4 py-2">Path</th>
-                  <th class="px-4 py-2">Attributes</th>
-                  <th class="px-4 py-2 text-right">Action</th>
+                  <th class="px-4 py-2 font-medium">Name</th>
+                  <th class="px-4 py-2 font-medium">Value</th>
+                  <th class="px-4 py-2 font-medium">Domain</th>
+                  <th class="px-4 py-2 font-medium">Path</th>
+                  <th class="px-4 py-2 font-medium">Attributes</th>
+                  <th class="px-4 py-2 font-medium text-right">Action</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-line bg-panel">
                 {#each displayedCookies as c (c.id)}
                   <tr class="hover:bg-hover/50 transition-colors group">
-                    <td class="px-4 py-2 font-mono font-medium text-ink">
+                    <td class="px-4 py-2 font-mono text-ink">
                       {c.name}
                     </td>
                     <td class="px-4 py-2 font-mono text-ink-muted max-w-xs truncate" title={c.value}>
@@ -412,20 +412,20 @@
                       <div class="inline-flex items-center gap-1">
                         {#if c.httpOnly}
                           <span
-                            class="rounded bg-amber-500/15 px-1.5 py-0.2 text-10 font-medium text-amber-400"
+                            class="rounded bg-amber-500/15 px-1.5 py-0.2 text-10 text-amber-400"
                           >
                             HttpOnly
                           </span>
                         {/if}
                         {#if c.secure}
                           <span
-                            class="rounded bg-emerald-500/15 px-1.5 py-0.2 text-10 font-medium text-emerald-400"
+                            class="rounded bg-emerald-500/15 px-1.5 py-0.2 text-10 text-emerald-400"
                           >
                             Secure
                           </span>
                         {/if}
                         {#if c.sameSite}
-                          <span class="rounded bg-sky-500/15 px-1.5 py-0.2 text-10 font-medium text-sky-400">
+                          <span class="rounded bg-sky-500/15 px-1.5 py-0.2 text-10 text-sky-400">
                             {c.sameSite}
                           </span>
                         {/if}

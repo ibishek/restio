@@ -21,7 +21,7 @@
   <Modal onclose={close} class="flex max-h-modal max-w-md flex-col">
     <div class="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
       <Icon name="layers" size={16} class="text-brand" />
-      <DialogTitle id="ws-title" class="text-sm font-semibold">Workspaces</DialogTitle>
+      <DialogTitle id="ws-title" class="dialog-title">Workspaces</DialogTitle>
       <Button
         variant="ghost"
         size="icon-sm"
@@ -64,7 +64,7 @@
               value={ws.name}
               onchange={(e) => renameWorkspace(ws.id, e.currentTarget.value)}
               aria-label="Workspace name"
-              class="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none focus:text-ink"
+              class="min-w-0 flex-1 bg-transparent text-xs text-ink outline-none focus:text-ink"
             />
             <Button
               variant="ghost"
@@ -93,7 +93,7 @@
       <!-- Members of the active workspace -->
       <div class="border-t border-line pt-3">
         <h3
-          class="mb-2 flex items-center gap-1.5 text-11 font-semibold tracking-wide text-ink-muted uppercase"
+          class="mb-2 flex items-center gap-1.5 text-11 font-medium tracking-wide text-ink-muted uppercase"
         >
           <Icon name="users" size={13} />
           Members
@@ -101,9 +101,9 @@
         {#if wb.members.length > 0}
           <ul class="space-y-1">
             {#each wb.members as m (m.email + m.name)}
-              <li class="flex items-center gap-2 text-13">
+              <li class="flex items-center gap-2 text-xs">
                 <span
-                  class="grid size-6 shrink-0 place-items-center rounded-full bg-panel-2 text-10 font-bold text-ink-muted"
+                  class="grid size-6 shrink-0 place-items-center rounded-full bg-panel-2 text-10 font-medium text-ink-muted"
                 >
                   {initials(m.name)}
                 </span>

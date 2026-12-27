@@ -779,7 +779,7 @@
                 >
                   <Icon name="bookmark" size={20} class="text-amber-400" />
                 </span>
-                <p class="text-sm font-medium text-ink">Saved Example Response</p>
+                <p class="text-13 font-medium text-ink">Saved Example Response</p>
                 <p class="max-w-xs text-xs text-ink-faint">
                   Viewing a static saved example. Test assertions run against real responses when a request is
                   sent.
@@ -794,14 +794,14 @@
                 >
                   <Icon name="code" size={20} />
                 </span>
-                <p class="text-sm font-medium text-ink">No test results</p>
+                <p class="text-13 font-medium text-ink">No test results</p>
                 <p class="max-w-xs text-xs text-ink-faint">
                   Add test assertions under Request &gt; Scripts &gt; Post-response / Tests to validate
                   responses automatically.
                 </p>
               </div>
             {:else}
-              <div class="space-y-4">
+              <div class="min-w-0 space-y-4 wrap-anywhere">
                 {#if tab.testResults.length > 0}
                   {@const passed = tab.testResults.filter((t) => t.passed).length}
                   {@const total = tab.testResults.length}
@@ -809,15 +809,15 @@
 
                   <!-- Summary banner -->
                   <div
-                    class="flex items-center gap-4 rounded-lg border border-line bg-panel-2/40 px-4 py-2.5"
+                    class="flex flex-wrap items-center gap-4 rounded-lg border border-line bg-panel-2/40 px-4 py-2.5"
                   >
-                    <span class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Summary:</span>
-                    <span class="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                    <span class="text-xs font-medium text-ink-muted">Summary:</span>
+                    <span class="flex items-center gap-1.5 text-xs font-medium text-emerald-400">
                       <Icon name="check" size={13} />
                       {passed} Passed
                     </span>
                     {#if failed > 0}
-                      <span class="flex items-center gap-1.5 text-xs font-semibold text-rose-400">
+                      <span class="flex items-center gap-1.5 text-xs font-medium text-rose-400">
                         <Icon name="x" size={13} />
                         {failed} Failed
                       </span>
@@ -838,18 +838,18 @@
                         <div class="flex items-center justify-between gap-2">
                           <div class="flex items-center gap-2">
                             <span
-                              class="grid size-5 place-items-center rounded-full text-xs font-bold {test.passed
+                              class="grid size-5 shrink-0 place-items-center rounded-full text-xs {test.passed
                                 ? 'bg-emerald-500/20 text-emerald-400'
                                 : 'bg-rose-500/20 text-rose-400'}"
                             >
                               <Icon name={test.passed ? "check" : "x"} size={12} />
                             </span>
-                            <span class="text-13 font-medium {test.passed ? 'text-ink' : 'text-rose-200'}">
+                            <span class="text-xs leading-5 {test.passed ? 'text-ink' : 'text-rose-200'}">
                               {test.name}
                             </span>
                           </div>
                           {#if test.durationMs != null}
-                            <span class="font-mono text-11 tabular-nums text-ink-muted">
+                            <span class="shrink-0 font-mono text-11 tabular-nums text-ink-muted">
                               {test.durationMs.toFixed(1)} ms
                             </span>
                           {/if}
@@ -857,7 +857,7 @@
 
                         {#if !test.passed && test.error}
                           <div
-                            class="mt-2.5 rounded border border-rose-500/25 bg-canvas p-2.5 font-mono text-xs text-rose-300"
+                            class="mt-2.5 rounded border border-rose-500/25 bg-canvas p-2.5 font-mono text-xs leading-5 text-rose-300"
                           >
                             {test.error}
                           </div>
@@ -869,11 +869,11 @@
 
                 {#if tab.scriptLogs.length > 0}
                   <div class="space-y-2 pt-2">
-                    <h4 class="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    <h4 class="text-xs font-medium text-ink-muted">
                       Console Output ({tab.scriptLogs.length})
                     </h4>
                     <div
-                      class="overflow-x-auto rounded-lg border border-line bg-canvas p-3 font-mono text-xs leading-relaxed text-ink-muted"
+                      class="overflow-x-auto rounded-lg border border-line bg-canvas p-3 font-mono text-xs leading-5 text-ink-muted"
                     >
                       {#each tab.scriptLogs as log, i (i)}
                         <div class="flex items-start gap-2">
@@ -903,11 +903,11 @@
         <p class="max-w-md font-mono text-xs break-words text-danger/90">{tab.error}</p>
         {#if tab.scriptLogs.length > 0}
           <div class="w-full max-w-lg mt-2 text-left">
-            <h4 class="text-xs font-semibold uppercase tracking-wide text-ink-muted mb-1">
+            <h4 class="text-xs font-medium text-ink-muted mb-1">
               Pre-request Console Output:
             </h4>
             <div
-              class="overflow-x-auto rounded border border-line bg-canvas p-2 font-mono text-xs text-ink-muted"
+              class="overflow-x-auto rounded border border-line bg-canvas p-2 font-mono text-xs leading-5 wrap-anywhere text-ink-muted"
             >
               {#each tab.scriptLogs as log, i (i)}
                 <div>&gt; {log}</div>

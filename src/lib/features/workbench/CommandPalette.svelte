@@ -466,7 +466,7 @@
                 </span>
               {/if}
               <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2 text-13 font-medium">
+                <div class="flex items-center gap-2 text-xs">
                   <span class="truncate">{item.title}</span>
                   {#if item.badgeTone === "brand"}
                     <span class="text-xs text-primary">{item.badge}</span>
@@ -496,7 +496,7 @@
       {#if filteredItems.length === 0}
         <div class="flex min-h-0 flex-col items-center gap-3 overflow-auto p-8 text-center">
           <SearchX size={24} class="text-muted-foreground" />
-          <p class="text-sm font-medium">No matching results</p>
+          <p class="text-xs">No matching results</p>
           <Button
             size="sm"
             variant="outline"
