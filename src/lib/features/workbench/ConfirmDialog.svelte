@@ -27,8 +27,8 @@
         <Icon name="alert-triangle" size={16} />
       </span>
       <div class="min-w-0">
-        <DialogTitle id="confirm-title" class="text-sm font-semibold text-ink">{c.title}</DialogTitle>
-        <p class="mt-1 text-13 leading-relaxed text-ink-muted">{c.message}</p>
+        <DialogTitle id="confirm-title" class="dialog-title">{c.title}</DialogTitle>
+        <p class="mt-1 text-xs leading-5 text-ink-muted">{c.message}</p>
       </div>
     </div>
     <div class="flex items-center justify-end gap-2 border-t border-line px-4 py-3">

@@ -44,7 +44,7 @@
   <Modal onclose={close} layer="z-overlay" class="max-w-md">
     <div class="flex h-11 shrink-0 items-center gap-2 border-b border-line px-4">
       <Icon name="keyboard" size={16} class="text-ink-muted" />
-      <DialogTitle id="shortcuts-title" class="text-sm font-semibold">Keyboard shortcuts</DialogTitle>
+      <DialogTitle id="shortcuts-title" class="dialog-title">Keyboard shortcuts</DialogTitle>
       <Button
         variant="ghost"
         size="icon-sm"
@@ -59,17 +59,17 @@
     <div class="space-y-4 p-4">
       {#each groups as group (group.title)}
         <div>
-          <h3 class="mb-2 text-11 font-semibold tracking-wide text-ink-faint uppercase">
+          <h3 class="mb-2 text-11 font-medium tracking-wide text-ink-faint uppercase">
             {group.title}
           </h3>
           <ul class="space-y-1">
             {#each group.items as item (item.label)}
               <li class="flex items-center justify-between gap-4 rounded-md px-1 py-1">
-                <span class="text-13 text-ink-muted">{item.label}</span>
+                <span class="text-ink-muted">{item.label}</span>
                 <span class="flex shrink-0 items-center gap-1">
                   {#each item.keys as key (key)}
                     <Kbd
-                      class="grid h-6 min-w-6 place-items-center rounded border border-line-strong bg-panel-2 px-1.5 font-mono text-11 font-medium text-ink shadow-sm"
+                      class="grid h-6 min-w-6 place-items-center rounded border border-line-strong bg-panel-2 px-1.5 font-mono text-11 text-ink shadow-sm"
                     >
                       {key}
                     </Kbd>

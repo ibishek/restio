@@ -37,7 +37,10 @@ export async function runScript(
     };
     const timer = setTimeout(() => finish(scriptFailure("Script timed out")), timeoutMs);
     worker.addEventListener("message", (event) => finish(event.data));
-    worker.addEventListener("error", () => finish(scriptFailure("Script worker failed")));
+    worker.addEventListener("error", (event) => {
+      const detail = event.message ? `: ${event.message}` : "";
+      finish(scriptFailure(`Script worker failed${detail}`));
+    });
     // oxlint-disable-next-line unicorn/require-post-message-target-origin -- dedicated worker, no target origin
     worker.postMessage({ input, timeoutMs });
   });

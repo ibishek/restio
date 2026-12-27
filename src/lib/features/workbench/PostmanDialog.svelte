@@ -49,7 +49,7 @@
     <!-- Header -->
     <div class="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3">
       <Icon name="layers" size={15} class="text-ink-muted" />
-      <DialogTitle id="postman-dialog-title" class="text-sm font-semibold">
+      <DialogTitle id="postman-dialog-title" class="dialog-title">
         {mode === "export" ? "Export as Postman" : "Import Postman collection"}
       </DialogTitle>
       {#if mode === "export"}

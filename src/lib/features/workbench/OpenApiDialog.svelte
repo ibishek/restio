@@ -116,7 +116,7 @@
     <!-- Header -->
     <div class="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3">
       <Icon name="file" size={15} class="text-ink-muted" />
-      <DialogTitle id="openapi-dialog-title" class="text-sm font-semibold text-ink">
+      <DialogTitle id="openapi-dialog-title" class="dialog-title">
         {mode === "export" ? "Export OpenAPI Specification" : "Import OpenAPI / Swagger"}
       </DialogTitle>
 
@@ -215,15 +215,15 @@
             class="flex items-center justify-between rounded-md border border-brand/30 bg-brand/5 px-2.5 py-1.5 text-11"
           >
             <div class="flex items-center gap-2">
-              <span class="inline-flex items-center gap-1 font-semibold text-brand">
+              <span class="inline-flex items-center gap-1 font-medium text-brand">
                 <span class="size-1.5 rounded-full bg-brand"></span>
                 {specInfo.type === "swagger" ? "Swagger" : "OpenAPI"}
                 {specInfo.version}
               </span>
               <span class="text-ink-faint">·</span>
-              <span class="font-medium text-ink truncate max-w-xs">{specInfo.title}</span>
+              <span class="text-ink truncate max-w-xs">{specInfo.title}</span>
             </div>
-            <span class="rounded bg-panel-2 px-1.5 py-0.5 text-10 font-medium text-ink-muted">
+            <span class="rounded bg-panel-2 px-1.5 py-0.5 text-10 text-ink-muted">
               {specInfo.endpointCount}
               {specInfo.endpointCount === 1 ? "endpoint" : "endpoints"}
             </span>

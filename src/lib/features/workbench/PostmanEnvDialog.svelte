@@ -54,7 +54,7 @@
     <!-- Header -->
     <div class="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3">
       <Icon name="globe" size={15} class="text-ink-muted" />
-      <DialogTitle id="postman-env-dialog-title" class="text-sm font-semibold">
+      <DialogTitle id="postman-env-dialog-title" class="dialog-title">
         {mode === "export" ? "Export environment as Postman" : "Import Postman environment"}
       </DialogTitle>
       {#if mode === "export"}

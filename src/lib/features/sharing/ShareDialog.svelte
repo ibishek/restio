@@ -162,7 +162,7 @@
     <!-- Header -->
     <div class="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
       <Icon name="git-branch" size={16} class="text-brand" />
-      <DialogTitle id="share-title" class="text-sm font-semibold">Share collections</DialogTitle>
+      <DialogTitle id="share-title" class="dialog-title">Share collections</DialogTitle>
       <Button
         variant="ghost"
         size="icon-sm"
@@ -197,12 +197,12 @@
 
       {#if status && status.isRepo}
         <!-- ── Connected repo ─────────────────────────────────────────── -->
-        <div class="space-y-2 rounded-lg border border-line bg-panel-2/40 p-3 text-13">
+        <div class="space-y-2 rounded-lg border border-line bg-panel-2/40 p-3 text-xs">
           <div class="flex items-center gap-2">
             <Icon name="git-branch" size={14} class="text-ink-muted" />
-            <span class="font-mono font-medium text-ink">{status.branch || "—"}</span>
+            <span class="font-mono text-ink">{status.branch || "—"}</span>
             {#if status.dirty}
-              <span class="rounded-full bg-warn/15 px-1.5 py-0.5 text-10 font-medium text-warn">
+              <span class="rounded-full bg-warn/15 px-1.5 py-0.5 text-10 text-warn">
                 uncommitted changes
               </span>
             {/if}
@@ -224,14 +224,14 @@
 
         {#if !status.hasRemote}
           <div class="space-y-1.5">
-            <FieldLabel for="remote-url" class="text-xs font-medium text-ink-muted">Add a remote</FieldLabel>
+            <FieldLabel for="remote-url" class="text-xs text-ink-muted">Add a remote</FieldLabel>
             <div class="flex gap-2">
               <Input
                 id="remote-url"
                 bind:value={remoteUrl}
                 placeholder="git@github.com:team/collections.git"
                 spellcheck="false"
-                class="h-9 min-w-0 flex-1 rounded-md border border-line bg-panel-2 px-2.5 font-mono text-13 text-ink placeholder:text-ink-faint focus:border-brand/60 focus:outline-none"
+                class="h-9 min-w-0 flex-1 rounded-md border border-line bg-panel-2 px-2.5 font-mono text-xs text-ink placeholder:text-ink-faint focus:border-brand/60 focus:outline-none"
               />
               <Button
                 variant="outline"
@@ -247,14 +247,14 @@
         {/if}
 
         <div class="space-y-1.5">
-          <FieldLabel for="commit-msg" class="text-xs font-medium text-ink-muted">
+          <FieldLabel for="commit-msg" class="text-xs text-ink-muted">
             Publish (commit{status.hasRemote ? " + push" : ""})
           </FieldLabel>
           <Input
             id="commit-msg"
             bind:value={commitMessage}
             placeholder="Update collections"
-            class="h-9 w-full rounded-md border border-line bg-panel-2 px-2.5 text-13 text-ink placeholder:text-ink-faint focus:border-brand/60 focus:outline-none"
+            class="h-9 w-full rounded-md border border-line bg-panel-2 px-2.5 text-xs text-ink placeholder:text-ink-faint focus:border-brand/60 focus:outline-none"
           />
         </div>
 
@@ -264,7 +264,7 @@
             size="lg"
             onclick={() => run(() => sharingPublish(commitMessage), "Published.")}
             disabled={busy}
-            class="flex-1 text-sm min-w-0"
+            class="flex-1 text-xs min-w-0"
           >
             <Icon name="upload" size={15} />
             Publish
@@ -274,7 +274,7 @@
             size="lg"
             onclick={doPull}
             disabled={busy || !status.hasRemote}
-            class="flex-1 text-sm min-w-0"
+            class="flex-1 text-xs min-w-0"
           >
             <Icon name="download" size={15} />
             Pull
@@ -285,16 +285,16 @@
           <!-- Local and remote both advanced: a line-level merge would corrupt
                the single JSON file, so resolve at the file level. -->
           <div class="space-y-2 rounded-lg border border-warn/40 bg-warn/10 p-3">
-            <h3 class="flex items-center gap-1.5 text-xs font-semibold text-warn">
+            <h3 class="flex items-center gap-1.5 text-xs font-medium text-warn">
               <Icon name="alert-triangle" size={13} />
               Local and remote have both changed
             </h3>
             <p class="text-11 text-ink-muted">
               A clean pull isn't possible. Collections are a single file, so pick which version to keep: <span
-                class="font-medium text-ink">Use remote</span
+                class="text-ink">Use remote</span
               >
               discards your local changes;
-              <span class="font-medium text-ink">Keep mine</span> overwrites the remote on your next publish.
+              <span class="text-ink">Keep mine</span> overwrites the remote on your next publish.
             </p>
             <div class="flex gap-2">
               <Button
@@ -322,7 +322,7 @@
               variant="ghost"
               size="compact"
               onclick={() => (diverged = false)}
-              class="text-11 font-medium text-ink-faint transition-colors hover:text-ink"
+              class="text-11 text-ink-faint transition-colors hover:text-ink"
             >
               Cancel
             </Button>
@@ -333,7 +333,7 @@
       {:else if status}
         <!-- ── Not a repo yet: init or clone ──────────────────────────── -->
         <div class="space-y-2 rounded-lg border border-line p-3">
-          <h3 class="flex items-center gap-1.5 text-xs font-semibold text-ink">
+          <h3 class="flex items-center gap-1.5 text-xs font-medium text-ink">
             <Icon name="git-branch" size={13} class="text-ink-muted" />
             Start sharing
           </h3>
@@ -364,14 +364,14 @@
             size="lg"
             onclick={() => run(() => sharingInit(initDir), "Repository created.", true)}
             disabled={busy || !initDir.trim()}
-            class="w-full text-sm"
+            class="w-full text-xs"
           >
             Initialize repository
           </Button>
         </div>
 
         <div class="space-y-2 rounded-lg border border-line p-3">
-          <h3 class="flex items-center gap-1.5 text-xs font-semibold text-ink">
+          <h3 class="flex items-center gap-1.5 text-xs font-medium text-ink">
             <Icon name="download" size={13} class="text-ink-muted" />
             Join a shared repo
           </h3>
@@ -407,13 +407,13 @@
             size="lg"
             onclick={() => run(() => sharingClone(cloneUrl, cloneDir), "Cloned.", true)}
             disabled={busy || !cloneUrl.trim() || !cloneDir.trim()}
-            class="w-full text-sm"
+            class="w-full text-xs"
           >
             Clone repository
           </Button>
         </div>
       {:else}
-        <p class="py-8 text-center text-sm text-ink-faint">Loading…</p>
+        <p class="py-8 text-center text-xs text-ink-faint">Loading…</p>
       {/if}
     </div>
   </Modal>
