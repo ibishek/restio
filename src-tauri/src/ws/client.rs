@@ -164,7 +164,7 @@ pub async fn connect(
                                 connection_id: conn_id_clone.clone(),
                                 direction: "in".to_string(),
                                 kind: "text".to_string(),
-                                data: text,
+                                data: text.to_string(),
                                 size_bytes: size,
                                 timestamp_ms: current_timestamp_ms(),
                             });
@@ -245,7 +245,7 @@ pub async fn connect(
                         Some(WsOutboundCommand::SendText(text)) => {
                             let size = text.len();
                             let msg_data = text.clone();
-                            if let Err(e) = ws_sink.send(Message::Text(text)).await {
+                            if let Err(e) = ws_sink.send(Message::text(text)).await {
                                 let _ = channel_clone.send(WsEvent::Error {
                                     connection_id: conn_id_clone.clone(),
                                     message: format!("Failed to send text message: {e}"),
@@ -265,7 +265,7 @@ pub async fn connect(
                         Some(WsOutboundCommand::SendBinary(bytes)) => {
                             let size = bytes.len();
                             let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
-                            if let Err(e) = ws_sink.send(Message::Binary(bytes)).await {
+                            if let Err(e) = ws_sink.send(Message::binary(bytes)).await {
                                 let _ = channel_clone.send(WsEvent::Error {
                                     connection_id: conn_id_clone.clone(),
                                     message: format!("Failed to send binary message: {e}"),
@@ -284,7 +284,7 @@ pub async fn connect(
                         }
                         Some(WsOutboundCommand::Ping) => {
                             last_ping = Some(Instant::now());
-                            if let Err(e) = ws_sink.send(Message::Ping(vec![])).await {
+                            if let Err(e) = ws_sink.send(Message::Ping(Default::default())).await {
                                 let _ = channel_clone.send(WsEvent::Error {
                                     connection_id: conn_id_clone.clone(),
                                     message: format!("Failed to send ping: {e}"),
