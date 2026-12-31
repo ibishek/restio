@@ -384,7 +384,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
 ]
 
 [[package]]
@@ -1860,7 +1860,7 @@ dependencies = [
  "jsonptr",
  "serde",
  "serde_json",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
 ]
 
 [[package]]
@@ -2080,7 +2080,7 @@ dependencies = [
  "objc2-ui-kit",
  "png",
  "serde",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
  "windows-sys 0.61.2",
 ]
 
@@ -2646,7 +2646,7 @@ dependencies = [
  "rustc-hash",
  "rustls",
  "socket2",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
  "tokio",
  "tracing",
  "web-time",
@@ -2668,7 +2668,7 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "slab",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
  "tinyvec",
  "tracing",
  "web-time",
@@ -2757,7 +2757,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "60dc65c0ff1a7ae1294b0c67b9f14baf70b644404010370171787bfac1038fc0"
 dependencies = [
  "libredox",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
 ]
 
 [[package]]
@@ -2886,7 +2886,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "tempfile",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
  "tokio",
  "tokio-tungstenite",
  "tokio-util",
@@ -2940,7 +2940,7 @@ version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "353b74f9810d5b085b6c42c9d86a5f0fdb795553235cdd48753b32e3809d18a7"
 dependencies = [
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
 ]
 
 [[package]]
@@ -3592,7 +3592,7 @@ dependencies = [
  "tauri-runtime",
  "tauri-runtime-wry",
  "tauri-utils",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
  "tokio",
  "tray-icon",
  "url",
@@ -3641,7 +3641,7 @@ dependencies = [
  "sha2",
  "syn 2.0.119",
  "tauri-utils",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
  "uuid",
  "walkdir",
 ]
@@ -3690,7 +3690,7 @@ dependencies = [
  "tauri",
  "tauri-plugin",
  "tauri-plugin-fs",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
  "url",
 ]
 
@@ -3713,7 +3713,7 @@ dependencies = [
  "tauri",
  "tauri-plugin",
  "tauri-utils",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
  "toml",
  "url",
 ]
@@ -3734,7 +3734,7 @@ dependencies = [
  "serde_json",
  "tauri",
  "tauri-plugin",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
  "url",
  "windows",
  "zbus",
@@ -3758,7 +3758,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tauri-utils",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
  "url",
  "webkit2gtk",
  "webview2-com",
@@ -3819,7 +3819,7 @@ dependencies = [
  "serde_json",
  "serde_with",
  "swift-rs",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
  "toml",
  "url",
  "urlpattern",
@@ -3871,11 +3871,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.21"
+version = "2.0.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+checksum = "42bb9719759669f24337b13e09da6726d9cf6c1528d801f7a751f62760f25107"
 dependencies = [
- "thiserror-impl 2.0.21",
+ "thiserror-impl 2.0.25",
 ]
 
 [[package]]
@@ -3891,9 +3891,9 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.21"
+version = "2.0.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+checksum = "ed5b08946cafb02db38585bb7ef0bc58b735a1ae0eff9a12e13e67ed3f10fe98"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -4161,7 +4161,7 @@ dependencies = [
  "objc2-foundation",
  "png",
  "serde",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
  "windows-sys 0.61.2",
 ]
 
@@ -4186,7 +4186,7 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "sha1",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
 ]
 
 [[package]]
@@ -4564,7 +4564,7 @@ version = "0.39.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b3a07132775117d6065853d9d1178157b8c90e228de47129d6bce2c7edebedfb"
 dependencies = [
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
  "windows",
  "windows-core",
 ]
@@ -4952,7 +4952,7 @@ dependencies = [
  "sha2",
  "soup3",
  "tao-macros",
- "thiserror 2.0.21",
+ "thiserror 2.0.25",
  "url",
  "webkit2gtk",
  "webkit2gtk-sys",
