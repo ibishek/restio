@@ -41,7 +41,7 @@
   "dependencies": {
     "@faker-js/faker": "^10.6.0",
     "@fontsource-variable/geist": "^5.3.1",
-    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^6.0.1",
     "@jitl/quickjs-singlefile-cjs-release-sync": "^0.32.0",
     "@lucide/svelte": "^1.76.0",
     "@tailwindcss/vite": "^4.3.5",
